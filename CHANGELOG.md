@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.0.1...chatbox-qs-v1.0.2) (2026-12-06)
+
+
+### Miscellaneous
+
+* hold the secret scan in place ([3998b4a](https://github.com/ptarmiganlabs/chatbox.qs/commit/3998b4aa65541e608b25491baeeccea69333d3fa))
+* scan staged changes with gitleaks git, and fetch no package from the hook ([5ce32fb](https://github.com/ptarmiganlabs/chatbox.qs/commit/5ce32fb0924b3e4f10904b9eb8a5e2e3a57a332b))
+
 ## [1.0.1](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.0.0...chatbox-qs-v1.0.1) (2026-11-25)
 
 
