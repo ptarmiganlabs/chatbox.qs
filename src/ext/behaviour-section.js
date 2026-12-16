@@ -1,7 +1,8 @@
 /**
  * Interaction and data-volume settings.
  */
-import { ON_OFF } from './items';
+import { DEFAULT_ORDER, ORDERS } from '../chat/order';
+import { ON_OFF, switchItem } from './items';
 
 /**
  * Build the Behaviour accordion section.
@@ -20,14 +21,25 @@ export function behaviourSection() {
                 label: 'Message order',
                 description:
                     'Messages are in time order when Timestamp (numeric) is set under Message metadata, ' +
-                    'and in Message ID order when it is not. Newest first starts at the other end, and ' +
-                    'keeps the newest rows when Maximum messages cuts them short.',
-                defaultValue: 'oldest',
+                    'and in Message ID order when it is not. Oldest first puts the newest message at ' +
+                    'the bottom, as a chat reads. Newest first starts at the other end, and keeps the ' +
+                    'newest rows when Maximum messages cuts them short. A reader can flip it from the ' +
+                    'bar above the conversation.',
+                defaultValue: DEFAULT_ORDER,
                 options: [
-                    { value: 'oldest', label: 'Oldest first' },
-                    { value: 'newest', label: 'Newest first' },
+                    { value: ORDERS.OLDEST, label: 'Oldest first' },
+                    { value: ORDERS.NEWEST, label: 'Newest first' },
                 ],
             },
+            // The reader's own order, in the bar. Off makes Message order above the only one.
+            showOrderToggle: switchItem({
+                ref: 'chatbox.showOrderToggle',
+                label: 'Show message order button',
+                description:
+                    'A button in the bar above the conversation that shows the newest message first, ' +
+                    'for as long as the object is open. It gives way when Message order changes.',
+                defaultValue: true,
+            }),
             onBubbleClick: {
                 ref: 'chatbox.onBubbleClick',
                 type: 'string',

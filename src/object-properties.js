@@ -10,6 +10,7 @@
 import { DEFAULT_CIDS, ROLES } from './qix/column-map';
 import { kindChipsBag } from './chat/kind-chips';
 import { lanesBag } from './chat/lanes';
+import { DEFAULT_ORDER } from './chat/order';
 import { textToolSettingsBag } from './highlight/settings';
 
 /**
@@ -59,7 +60,10 @@ export default {
         // 'participant' | 'fromTo'. Steers which role a newly added dimension
         // gets; rendering follows the roles that actually resolve.
         conversationModel: 'participant',
-        order: 'oldest', // 'oldest' | 'newest'
+        // 'oldest' | 'newest'. Oldest first: the newest message at the bottom, as a chat reads.
+        order: DEFAULT_ORDER,
+        // The reader's own order, a button in the bar; see src/chat/order.js.
+        showOrderToggle: true,
         layoutMode: 'rail', // 'rail' | 'sided'
         density: 'auto', // 'auto' | 'comfortable' | 'compact' | 'ultra'
         groupGapSec: 120,

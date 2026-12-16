@@ -10,6 +10,7 @@
  * Pure functions, so the round trip is testable without a Sense client.
  */
 import { localWallClock } from '../chat/grouping';
+import { ORDERS } from '../chat/order';
 
 /** Where our state lives inside the layout copy. */
 const KEY = 'snapshotData';
@@ -78,6 +79,28 @@ export function readSnapshot(layout) {
         openId: typeof state.openId === 'string' ? state.openId : null,
         today: Number.isFinite(today) && Math.abs(today) <= DATE_RANGE_MS ? today : null,
     };
+}
+
+/**
+ * Write the message order shown into a layout copy, for a snapshot.
+ *
+ * A reader can flip the order from the bar. An export draws every message from the top, and one tile of
+ * it shows only the first of them: drawn in the stored order, it would show the other end of the
+ * conversation than the reader had. So the order goes into the copy's settings, where everything that
+ * draws the snapshot reads it.
+ *
+ * @param {object} layout - The layout copy handed to onTakeSnapshot.
+ * @param {?string} order - 'oldest' or 'newest' as shown; anything else leaves the layout as it is.
+ * @returns {object} The same layout, with a `chatbox` of its own when the order was written.
+ */
+export function writeOrderSnapshot(layout, order) {
+    if (!layout || typeof layout !== 'object') return layout;
+    if (order !== ORDERS.OLDEST && order !== ORDERS.NEWEST) return layout;
+    const bag = layout.chatbox && typeof layout.chatbox === 'object' ? layout.chatbox : {};
+    if (bag.order === order) return layout;
+    // A copy: the bag may be shared with the live layout the copy was made from.
+    layout.chatbox = { ...bag, order };
+    return layout;
 }
 
 /**

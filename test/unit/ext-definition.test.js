@@ -13,6 +13,7 @@ import { categoryFieldIsSet } from '../../src/ext/category-section';
 import { clickHelpIsShown, highlightFieldIsSet } from '../../src/ext/highlight-section';
 import { ON_OFF } from '../../src/ext/items';
 import { TEXT_TOOL_DEFAULTS } from '../../src/highlight/settings';
+import properties from '../../src/object-properties';
 
 const definition = ext({}).definition;
 
@@ -87,6 +88,22 @@ describe('property panel definition', () => {
         expect(opts).toEqual(
             expect.arrayContaining(['selectAuthor', 'selectRecipient', 'selectConversation'])
         );
+    });
+
+    it('shows the oldest message first by default, and offers the reader a button to flip it', () => {
+        const { order, showOrderToggle } = definition.items.behaviour.items;
+        expect(order.ref).toBe('chatbox.order');
+        expect(order.defaultValue).toBe('oldest');
+        expect(order.options.map((o) => o.value)).toEqual(['oldest', 'newest']);
+        expect(showOrderToggle).toMatchObject({
+            ref: 'chatbox.showOrderToggle',
+            component: 'switch',
+            type: 'boolean',
+            defaultValue: true,
+        });
+        // A newly added object and one whose panel has been opened agree.
+        expect(properties.chatbox.order).toBe(order.defaultValue);
+        expect(properties.chatbox.showOrderToggle).toBe(showOrderToggle.defaultValue);
     });
 
     it('defaults the detail presentation to automatic', () => {

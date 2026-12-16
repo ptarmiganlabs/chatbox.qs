@@ -28,7 +28,7 @@ import definition from './object-properties';
 import dataTargets from './data';
 import ext from './ext/index';
 import { normalize } from './chat/normalize';
-import { readConversationRows, readSnapshotRows } from './qix/conversation-rows';
+import { readConversationRows, readSnapshotRows, rowWindowFor } from './qix/conversation-rows';
 import { ROLES, conversationModelOf, fieldOfColumn, resolveRoles } from './qix/column-map';
 import { buildContextGate, gateDimensionExpression, gateProblemText } from './qix/context-gate';
 import {
@@ -46,9 +46,11 @@ import {
     readLaneSnapshot,
     shouldRenderAll,
     writeLaneSnapshot,
+    writeOrderSnapshot,
     writeRowSnapshot,
     writeSnapshot,
 } from './ui/snapshot';
+import { flipOrder, keepPick, pickOrder, readOrder, resolveOrder, withOrder } from './chat/order';
 import { createBoardCache, laneKeys, laneWindowStart, readLaneSettings } from './chat/lanes';
 import { reloadingView } from './ui/reload-view';
 import { createHighlightLoader } from './qix/highlight-loader';
@@ -152,11 +154,18 @@ export default function supernova(galaxy) {
             //
             // The rows go too: the export's model has no data calls (GOTCHAS 29). The rows on screen
             // are the ones last normalized while a conversation is shown — widened or not.
+            // The order goes as the reader had it, so the export starts at the end of the conversation
+            // they had at the top.
             onTakeSnapshot(async (snapshotLayout) => {
                 const shown = lastViewRef.current ? conversationCacheRef.current : null;
                 return writeRowSnapshot(
                     writeLaneSnapshot(
-                        writeSnapshot(snapshotLayout, viewStateRef.current),
+                        writeOrderSnapshot(
+                            writeSnapshot(snapshotLayout, viewStateRef.current),
+                            lastViewRef.current
+                                ? readOrder(lastViewRef.current.settings?.order)
+                                : null
+                        ),
                         laneKeys(lastViewRef.current?.board ?? null)
                     ),
                     shown && {
@@ -331,6 +340,10 @@ export default function supernova(galaxy) {
             // stepped to older conversations has said where they want to be.
             const [laneOffset, setLaneOffset] = useState(0);
 
+            // The message order the reader picked from the bar, with the setting it was picked over; null
+            // while they follow the setting. See src/chat/order.js.
+            const [orderPicked, setOrderPicked] = useState(null);
+
             const queryRef = useRef('');
             const handleQueryRef = useRef(null);
             if (!handleQueryRef.current) {
@@ -405,7 +418,41 @@ export default function supernova(galaxy) {
                 };
             }, []);
 
-            const settings = staleLayout?.chatbox ?? {};
+            // The stored settings, in the order shown: the reader's pick from the bar sits over Message order
+            // until the setting itself changes. Everything below reads the order from here — which rows are
+            // read, the order they are shown in, a copy, an export — so it is one order throughout.
+            const storedSettings = staleLayout?.chatbox ?? {};
+            const order = resolveOrder(storedSettings.order, orderPicked);
+            const settings = withOrder(storedSettings, order);
+            // A pick the setting has overruled is forgotten, not only passed over: the setting changed
+            // back must not bring it back.
+            useEffect(() => {
+                setOrderPicked((picked) => keepPick(storedSettings.order, picked));
+            }, [storedSettings.order]);
+            // Which rows the order reads. Only past Maximum messages does a flip need other rows from the
+            // engine; within it, the rows already read are shown the other way round.
+            const rowWindow = rowWindowFor(
+                settings,
+                (wholeRef.current.object && wholeRef.current.layout
+                    ? wholeRef.current.layout
+                    : staleLayout
+                )?.qHyperCube?.qSize?.qcy
+            );
+            // The message order button in the bar. Never in an export, which is drawn in the order the
+            // reader had when it was taken.
+            const orderControl =
+                isSnapshot(staleLayout) || settings.showOrderToggle === false
+                    ? null
+                    : {
+                          order,
+                          /**
+                           * Flip the order for this reader, for as long as the object is open.
+                           *
+                           * @returns {void}
+                           */
+                          onToggle: () =>
+                              setOrderPicked(pickOrder(storedSettings.order, flipOrder(order))),
+                      };
 
             // Reconcile the panel's metadata expressions into the cube. The panel
             // cannot bind to the hypercube directly without manufacturing an
@@ -434,6 +481,7 @@ export default function supernova(galaxy) {
                     return {
                         ...readSnapshotRows({ layout: staleLayout, settings }),
                         derivedFrom: staleLayout,
+                        rowWindow,
                     };
                 }
                 // The widened cube when there is one; the object's own otherwise. Read from the ref
@@ -479,9 +527,11 @@ export default function supernova(galaxy) {
                 // Tag the result with the layout it was fetched for. usePromise
                 // keeps the PREVIOUS resolved value while a new promise is in
                 // flight, so without this the old rows are normalized against
-                // the new layout's column map — silently mismatched columns.
-                return { ...result, derivedFrom: readLayout };
-            }, [staleLayout, model, settings.maxMessages, widenedVersion]);
+                // the new layout's column map — silently mismatched columns. The rows read are tagged
+                // too: a flip of the order that reads the other end of the cube must not show the old
+                // end's rows the other way round while the new ones are on their way.
+                return { ...result, derivedFrom: readLayout, rowWindow };
+            }, [staleLayout, model, settings.maxMessages, rowWindow, widenedVersion]);
 
             // The highlight values load beside the rows, in usePromise for the same reason: nebula
             // waits for it before it declares the render complete. The conversation does not wait for
@@ -548,7 +598,7 @@ export default function supernova(galaxy) {
                     return undefined;
                 }
 
-                if (!page || page.derivedFrom !== sourceLayout) {
+                if (!page || page.derivedFrom !== sourceLayout || page.rowWindow !== rowWindow) {
                     const reloading = reloadingView(lastViewRef.current, {
                         rect,
                         keyboard,
@@ -556,7 +606,10 @@ export default function supernova(galaxy) {
                         notice,
                     });
                     if (reloading) {
-                        render(element, ChatLog, reloading);
+                        // The order button says what was asked the moment it is asked, while the rows
+                        // the other end of the cube holds are on their way, as the whole-conversations
+                        // toggle does; and a second click flips it back rather than asking again.
+                        render(element, ChatLog, { ...reloading, orderControl });
                     } else {
                         render(element, Loading, {
                             loaded: progress?.loaded,
@@ -572,12 +625,14 @@ export default function supernova(galaxy) {
                     cached === null ||
                     cached.page !== page ||
                     cached.layout !== sourceLayout ||
-                    cached.themeName !== themeName
+                    cached.themeName !== themeName ||
+                    cached.order !== order
                 ) {
                     conversationCacheRef.current = {
                         page,
                         layout: sourceLayout,
                         themeName,
+                        order,
                         conversation: normalize({
                             layout: sourceLayout,
                             rows: page.rows,
@@ -1023,6 +1078,7 @@ export default function supernova(galaxy) {
                     lanePicking,
                     laneSteps,
                     whole: wholeControl,
+                    orderControl,
                     /**
                      * Copy one message, and say how it went.
                      *
@@ -1089,6 +1145,7 @@ export default function supernova(galaxy) {
                 // says something changed, and a button that changes nothing else — the whole
                 // conversations toggle, the lane stepper — does nothing at all.
                 wholePicked,
+                orderPicked,
                 widenedVersion,
                 pickedLanes,
                 laneOffset,

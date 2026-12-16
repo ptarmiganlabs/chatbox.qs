@@ -12,6 +12,7 @@
  *
  * Category names and values are field data, and reach the DOM as React children and attributes only.
  */
+import { ORDERS } from '../chat/order';
 import { categoryClickHint } from '../highlight/click-selection';
 import { entrySummary } from '../highlight/legend';
 import { fontSizeLabel } from '../highlight/settings';
@@ -147,7 +148,8 @@ function Steps({
  * @param {?object} [props.lanes] - The conversation stepper: `label`, `canPrevious`, `canNext`,
  *     `tabbable` and `onStep(direction)`; null to leave it out.
  * @param {?object} [props.view] - The view group: `showSize`, `fontSize`, `sizes`, `tabbable`,
- *     `onPickFontSize(size)`, and `whole` for the whole-conversations toggle when there is one.
+ *     `onPickFontSize(size)`, `whole` for the whole-conversations toggle when there is one, and
+ *     `order` for the message order button: `order` ('oldest' or 'newest') and `onToggle()`.
  * @returns {?object} The rendered bar, or null when it has nothing to show.
  */
 export function ConversationBar({
@@ -278,6 +280,16 @@ export function ConversationBar({
                                             disabled={view.whole.disabled}
                                             tabbable={view.tabbable}
                                             onClick={view.whole.onToggle}
+                                        />
+                                    ) : null}
+                                    {view.order ? (
+                                        <ToolButton
+                                            className={styles.toggle}
+                                            label="Show newest first"
+                                            paths={ICONS.newestFirst}
+                                            pressed={view.order.order === ORDERS.NEWEST}
+                                            tabbable={view.tabbable}
+                                            onClick={view.order.onToggle}
                                         />
                                     ) : null}
                                     {view.showSize === false ? null : (

@@ -3,6 +3,7 @@ import {
     DEFAULT_MAX_MESSAGES,
     readConversationRows,
     readSnapshotRows,
+    rowWindowFor,
 } from '../../src/qix/conversation-rows';
 import { writeRowSnapshot, writeSnapshot } from '../../src/ui/snapshot';
 import { StaleError } from '../../src/qix/paging';
@@ -246,6 +247,32 @@ function snapshotOf(layout, read) {
     writeSnapshot(copy, { firstVisibleIndex: 0, openId: null });
     return writeRowSnapshot(copy, { ...read, hyperCube: layout.qHyperCube });
 }
+
+describe('rowWindowFor', () => {
+    it('reads every row within the limit, whichever order is shown, so a flip needs no new rows', () => {
+        expect(rowWindowFor({ order: 'oldest', maxMessages: 10 }, 10)).toBe('all');
+        expect(rowWindowFor({ order: 'newest', maxMessages: 10 }, 10)).toBe('all');
+        expect(rowWindowFor({ order: 'newest', maxMessages: 10 }, 0)).toBe('all');
+        expect(rowWindowFor({ order: 'newest' }, undefined)).toBe('all');
+    });
+
+    it('past the limit, reads the end of the cube the order shows first', () => {
+        expect(rowWindowFor({ order: 'oldest', maxMessages: 10 }, 11)).toBe('first');
+        expect(rowWindowFor({ order: 'newest', maxMessages: 10 }, 11)).toBe('last');
+        // Lanes read the newest rows in either order.
+        expect(rowWindowFor({ order: 'oldest', maxMessages: 10, lanes: { show: true } }, 11)).toBe(
+            'last'
+        );
+    });
+
+    it('counts the limit as the row read does: whole rows, the default where it is no number', () => {
+        expect(rowWindowFor({ order: 'oldest', maxMessages: 10.5 }, 11)).toBe('first');
+        expect(rowWindowFor({ order: 'oldest' }, DEFAULT_MAX_MESSAGES)).toBe('all');
+        expect(
+            rowWindowFor({ order: 'oldest', maxMessages: 'many' }, DEFAULT_MAX_MESSAGES + 1)
+        ).toBe('first');
+    });
+});
 
 describe('rows in an image or PDF export', () => {
     it('cannot be paged from the export model — the error an export showed', async () => {

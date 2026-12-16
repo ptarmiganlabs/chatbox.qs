@@ -34,3 +34,16 @@ describe('the render effect depends on every piece of state the object holds', (
         }
     });
 });
+
+describe('the row fetch follows the message order', () => {
+    it('reads the rows again when the order shown changes which end of the cube is read', () => {
+        // A reader's flip is held by the object, not reported by the engine: unless the fetch depends
+        // on which rows the order reads, Newest first past Maximum messages would show the oldest rows
+        // the other way round.
+        const fetch = source.match(
+            /usePromise\(async \(\) => \{[\s\S]*?readConversationRows[\s\S]*?\n\s*\}, \[([^\]]*)\]\);/
+        );
+        expect(fetch, 'the row fetch was not found').not.toBeNull();
+        expect(fetch[1]).toMatch(/(^|[\s,])rowWindow([\s,]|$)/);
+    });
+});

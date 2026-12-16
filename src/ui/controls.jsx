@@ -15,6 +15,14 @@ export const ICONS = Object.freeze({
     copy: Object.freeze(['M6 5.5h7.5v8H6z', 'M10.5 3.5H2.5v8']),
     /** Two speech bubbles, the second behind the first: a message among its conversation. */
     whole: Object.freeze(['M2.5 3.5h8v5h-5l-3 2.5z', 'M6.5 10.5h3l3 2.5V6h-2']),
+    /** An arrow up beside lines that shorten downwards: the newest message at the top. */
+    newestFirst: Object.freeze([
+        'M4.5 13V3',
+        'M2 5.5 4.5 3 7 5.5',
+        'M9.5 4h4.5',
+        'M9.5 8h3',
+        'M9.5 12h1.5',
+    ]),
 });
 
 /**

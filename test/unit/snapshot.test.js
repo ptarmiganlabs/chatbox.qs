@@ -5,6 +5,7 @@ import {
     readSnapshot,
     shouldRenderAll,
     writeLaneSnapshot,
+    writeOrderSnapshot,
     writeSnapshot,
 } from '../../src/ui/snapshot';
 import { ZONE_NAMES, inTimeZone } from '../helpers/time-zones';
@@ -118,6 +119,33 @@ describe('shouldRenderAll', () => {
 
     it('defaults to virtualized when there are no settings', () => {
         expect(shouldRenderAll(undefined, undefined)).toBe(false);
+    });
+});
+
+describe('the message order in a snapshot', () => {
+    it('draws the export in the order the reader had, and keeps the rest of the settings', () => {
+        const stored = { order: 'oldest', maxMessages: 10 };
+        const layout = { chatbox: stored };
+        writeOrderSnapshot(writeSnapshot(layout, { firstVisibleIndex: 3 }), 'newest');
+        expect(layout.chatbox).toEqual({ order: 'newest', maxMessages: 10 });
+        // The bag the copy was made from is not touched: it may be the live layout's.
+        expect(stored.order).toBe('oldest');
+        expect(readSnapshot(layout).firstVisibleIndex).toBe(3);
+    });
+
+    it('leaves the layout alone where the order is already so, or nothing is shown', () => {
+        const stored = { order: 'newest' };
+        const layout = { chatbox: stored };
+        writeOrderSnapshot(layout, 'newest');
+        expect(layout.chatbox).toBe(stored);
+        writeOrderSnapshot(layout, null);
+        writeOrderSnapshot(layout, 'sideways');
+        expect(layout.chatbox).toBe(stored);
+        expect(writeOrderSnapshot(null, 'newest')).toBeNull();
+    });
+
+    it('gives a layout without settings some', () => {
+        expect(writeOrderSnapshot({}, 'oldest')).toEqual({ chatbox: { order: 'oldest' } });
     });
 });
 
