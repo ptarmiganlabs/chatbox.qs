@@ -1,3 +1,16 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#42, into the site's preview branch. Goran approved the
+pages on the pull request's own preview on 2026-12-18. The v0.6, v1.0 and v1.1 lines got the same text.
+Pages: Usage, a new section "The person who is signed in" under "Two-sided layout", and that layout's
+first rule; Reference, the Own participant row; Troubleshooting, a new section "Own participant does
+nothing".
+Differences from the draft: no version gate, because it corrects published advice; no load script
+example, only the two fields named; the page says that the setting's description "may suggest"
+=OSUser(), because releases up to 1.1.0 do. The page does not say that Qlik Cloud is untested for these
+expressions, nor that =OSUser() alone works where the field holds that whole text.
+The expressions were not tried with Chatbox.qs 0.6.
+-->
+
 # Own participant needs a name, and `=OSUser()` alone does not give one
 
 _Applies to every released version. This corrects the advice that `=OSUser()` works as **Own
