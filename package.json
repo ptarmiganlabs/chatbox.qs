@@ -71,7 +71,7 @@
         "unified": "^11.0.5"
     },
     "devDependencies": {
-        "@cyclonedx/cyclonedx-npm": "^6.0.1",
+        "@cyclonedx/cyclonedx-npm": "^7.0.1",
         "@eslint/js": "^10.0.1",
         "@nebula.js/cli": "^7.9.0",
         "@nebula.js/cli-build": "^7.9.0",
@@ -90,7 +90,7 @@
         "jsdom": "^30.1.1",
         "lint-staged": "^17.5.1",
         "prettier": "^3.9.9",
-        "vitest": "^5.0.2"
+        "vitest": "^5.1.0"
     },
     "peerDependencies": {
         "@nebula.js/stardust": ">=7.0.0"
