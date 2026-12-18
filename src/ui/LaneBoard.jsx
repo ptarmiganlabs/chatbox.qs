@@ -73,6 +73,7 @@ function PageButton({ ref, direction, count, tabbable, onClick }) {
             title={tooltip(label, hint)}
             aria-label={label}
             aria-disabled={count > 0 ? undefined : 'true'}
+            data-lane-page={direction}
             tabIndex={tabbable ? 0 : -1}
             onClick={count > 0 ? onClick : undefined}
         >
@@ -447,9 +448,14 @@ export function LaneBoard({
                     /**
                      * Make this lane the one the reader is in.
                      *
+                     * Not from a button at the ends of the headers: it pages every lane, and the
+                     * lane it happens to sit in is not the one being read.
+                     *
+                     * @param {object} event - The pointer, wheel or focus event.
                      * @returns {void}
                      */
-                    const use = () => {
+                    const use = (event) => {
+                        if (event.target.closest?.('[data-lane-page]')) return;
                         activeRef.current = number;
                     };
                     return (

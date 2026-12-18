@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog from '../../src/ui/ChatLog';
 import { buildBoard, laneWindowStart } from '../../src/chat/lanes';
+import { createConversationFinder } from '../../src/highlight/conversation-finder';
 
 /** Wrap in the mock viewport Virtuoso needs to render rows in jsdom. */
 function Viewport({ children }) {
@@ -163,7 +164,7 @@ describe('stepping the window of conversations', () => {
 
 describe('paging from the ends of the lane headers', () => {
     /** Lanes that really step, as the object steps them, starting at an offset. */
-    function Stepping({ max, start, scroll, meta }) {
+    function Stepping({ max, start, scroll, meta, search = null }) {
         const [offset, setOffset] = useState(start);
         const board = buildBoard(MESSAGES, { max, scroll, offset });
         return (
@@ -178,6 +179,7 @@ describe('paging from the ends of the lane headers', () => {
                 settings={settings}
                 rect={{ width: 900, height: 600 }}
                 keyboard={keyboard}
+                search={search}
                 laneSteps={{
                     first: board.first,
                     shown: board.lanes.length,
@@ -188,8 +190,8 @@ describe('paging from the ends of the lane headers', () => {
             />
         );
     }
-    const renderStepping = ({ max = 2, start = 0, scroll = 'free', meta = {} } = {}) =>
-        render(<Stepping max={max} start={start} scroll={scroll} meta={meta} />, {
+    const renderStepping = ({ max = 2, start = 0, scroll = 'free', meta = {}, search } = {}) =>
+        render(<Stepping max={max} start={start} scroll={scroll} meta={meta} search={search} />, {
             wrapper: Viewport,
         });
     const names = (container) =>
@@ -228,6 +230,37 @@ describe('paging from the ends of the lane headers', () => {
             fireEvent.click(document.activeElement);
             fireEvent.click(document.activeElement);
             expect(document.activeElement).toHaveAccessibleName('No next conversations');
+        }
+    );
+
+    it.each([
+        ['next', '3 next conversations'],
+        ['greyed-out previous', 'No previous conversations'],
+    ])(
+        'leaves the search starting where the reader is, after a click on the %s button',
+        (_, name) => {
+            // The button sits in the first or the last lane, which is not the one being read: a search
+            // that started there would pass over the matches in the lanes before it.
+            const search = {
+                finder: createConversationFinder(),
+                initialQuery: '',
+                onQueryChange: vi.fn(),
+            };
+            const { container } = renderStepping({ search });
+            // Reading the lane the button is not in.
+            const lanes = container.querySelectorAll('section');
+            const reading = name.startsWith('No') ? 1 : 0;
+            fireEvent.pointerDown(lanes[reading].querySelector('[role="list"]'));
+
+            const button = screen.getByRole('button', { name });
+            fireEvent.pointerDown(button.querySelector('svg'));
+            act(() => button.focus());
+            fireEvent.click(button);
+
+            const box = screen.getByRole('searchbox');
+            fireEvent.change(box, { target: { value: 'message' } });
+            fireEvent.keyDown(box, { key: 'Enter' });
+            expect(screen.getByText(`${reading + 1} of 2`)).toBeInTheDocument();
         }
     );
 

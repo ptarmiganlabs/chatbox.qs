@@ -92,6 +92,16 @@ describe('the buttons in the bar and the lane headers', () => {
     it('stay inside a narrow object, the groups shrinking before a button is cut off', () => {
         expect(declarationsOf('.actions')).toMatch(/min-width:\s*0/);
         expect(declarationsOf('.group')).toMatch(/max-width:\s*100%/);
+        // With a counter of five digits, a box of 70 px pushed the next-match button past the edge.
+        const least = /min-width:\s*(\d+)px/.exec(declarationsOf('.search'))?.[1];
+        expect(Number(least)).toBeLessThanOrEqual(40);
+    });
+
+    it('show focus on the filled button in a colour that is not its own', () => {
+        // The theme's focus colour is a blue of 1.2 to 1 against the fill.
+        expect(declarationsOf('.lanePage:focus-visible')).toMatch(/outline:[^;]*#ffffff/);
+        const disabled = declarationsOf(".lanePage[aria-disabled='true']:focus-visible");
+        expect(disabled).toMatch(/outline-color:\s*var\(--cqs-focus/);
     });
 });
 

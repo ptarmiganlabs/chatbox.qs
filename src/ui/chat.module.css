@@ -1154,9 +1154,14 @@ button.laneHeader:focus-visible {
     opacity: 0.5;
 }
 
+/* White on the fill: the theme's focus colour is a blue too, at 1.2 to 1 against it. */
 .lanePage:focus-visible {
-    outline: 2px solid var(--cqs-focus, #3f8ab3);
-    outline-offset: -2px;
+    outline: 2px solid #ffffff;
+    outline-offset: -3px;
+}
+
+.lanePage[aria-disabled='true']:focus-visible {
+    outline-color: var(--cqs-focus, #3f8ab3);
 }
 
 .laneName {
@@ -1222,7 +1227,9 @@ button.laneHeader:focus-visible {
 /* The search box, first in the bar. */
 .search {
     flex: 0 1 150px;
-    min-width: 70px;
+    /* Small enough that a long counter never pushes the step buttons past the edge of an object as
+       narrow as a lane: "49,999 of 50,000+" leaves the box 43 px at 220. */
+    min-width: 36px;
     height: 1.7em;
     padding: 0 6px;
     border: 1px solid var(--cqs-border, #d9d9d9);
