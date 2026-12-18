@@ -21,6 +21,23 @@ import { countTrailingRows, fetchAllRows, heldRows } from './paging';
 export const DEFAULT_MAX_MESSAGES = 5000;
 
 /**
+ * Say which rows of a cube a conversation reads: all of them, or the first or last up to the limit.
+ *
+ * Which end is read only matters once the cube has more rows than Maximum messages: within the limit
+ * both ends read every row, the same rows. A reader flipping the order then needs no round trip to the
+ * engine, only the rows already read the other way round.
+ *
+ * @param {object} [settings] - The `chatbox` property bag, in the order shown.
+ * @param {number} [rowCount] - The rows in the cube read, its qSize.qcy.
+ * @returns {string} 'all', 'first' or 'last'.
+ */
+export function rowWindowFor(settings, rowCount) {
+    const maxRows = Number(settings?.maxMessages) || DEFAULT_MAX_MESSAGES;
+    if (!((rowCount ?? 0) > Math.floor(maxRows))) return 'all';
+    return readsFromEnd(settings) ? 'last' : 'first';
+}
+
+/**
  * Read the rows a conversation shows.
  *
  * @param {object} options - Inputs.

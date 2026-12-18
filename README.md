@@ -123,6 +123,8 @@ are kept follows what is shown first:
 
 - **Message order** _Oldest first_ keeps the **oldest** rows, where the conversation starts.
 - _Newest first_ keeps the **newest**, and so do **conversations side by side**, in either order.
+- A reader's **Show newest first** in the bar counts as the order too: flipping it past the limit reads
+  the other end of the cube. Within the limit every row is already read, and the flip is immediate.
 
 A banner says which, e.g. **Showing the newest 5000 of 9000 messages. Filter to see the rest.** Where the
 limit falls part-way through a message's rows — one per recipient — its details say some recipients may
@@ -424,7 +426,7 @@ The controls sit in groups, each a tinted pill, so one is never mistaken for ano
 - **Keywords** — a swatch drawn as this conversation's highlights are drawn, how many there are, and
   **◂ ▸** to step them. It appears while there are highlighted values.
 - **Conversations** — **◂ 1–4 of 12 ▸**, with conversations side by side and more of them than fit.
-- **Text size**, and whatever else the view offers.
+- **Show newest first**, **Text size**, and whatever else the view offers.
 
 On a narrow object the groups move below the highlight summary rather than squeezing it.
 
@@ -439,6 +441,24 @@ you try sizes, and **Density** goes on deciding spacing, padding and avatars.
 - **Text size** under **Appearance** sets what a reader starts with; the control in the bar is their
   own, for as long as the object is open, and gives way the moment the setting itself changes.
 - **Show text size control** under **Appearance** takes it out of the bar.
+
+### Message order
+
+The conversation reads like a chat: **oldest first, with the newest message at the bottom**. That is
+the default of **Behaviour → Message order**; _Newest first_ starts at the other end. Either way it
+opens at the top, on the first message in that order.
+
+- **Show newest first** in the bar is the reader's own, for as long as the object is open. Pressed,
+  the newest message is at the top. It gives way the moment **Message order** itself changes, so a
+  developer who changes the order is not overruled by a reader's old pick.
+- A flip starts the conversation again at its top, at the first message in the new order.
+- When a flip has to read other rows (see [Maximum messages](#maximum-messages)) and the engine cannot
+  read them, the conversation stays as it was and a notice in the corner says so. With **Whole
+  conversations** on, such a flip also has to wait: the button is disabled while a selection in the
+  object is waiting to be confirmed or cancelled.
+- Copying and exporting follow the order on screen, and so does an image or PDF export, which starts
+  from the top as the object does.
+- **Show message order button** under **Behaviour** takes it out of the bar.
 
 ## Stepping and the overview ruler
 

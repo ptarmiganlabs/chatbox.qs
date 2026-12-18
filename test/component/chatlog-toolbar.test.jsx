@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog from '../../src/ui/ChatLog';
 import { AUTO_FONT_SIZE } from '../../src/highlight/settings';
@@ -292,5 +292,115 @@ describe('ChatLog with the conversation widened', () => {
             />
         );
         expect(screen.queryByRole('button', { name: /whole conversations/i })).toBeNull();
+    });
+});
+
+describe('ChatLog message order button', () => {
+    const orderControl = (order = 'oldest') => ({ order, onToggle: vi.fn() });
+
+    it('is pressed while the newest message is shown first, and flips the order when clicked', () => {
+        const control = orderControl('oldest');
+        const { rerender } = renderLog({ order: 'oldest' }, { orderControl: control });
+        const button = screen.getByRole('button', { name: 'Show newest first' });
+        expect(button).toHaveAttribute('aria-pressed', 'false');
+        expect(button).toHaveAttribute('type', 'button');
+        fireEvent.click(button);
+        expect(control.onToggle).toHaveBeenCalledTimes(1);
+
+        rerender(
+            <Viewport>
+                <ChatLog
+                    conversation={conversation}
+                    settings={{ dateSeparators: false, order: 'newest' }}
+                    rect={{ width: 900, height: 600 }}
+                    keyboard={keyboard}
+                    orderControl={orderControl('newest')}
+                />
+            </Viewport>
+        );
+        expect(screen.getByRole('button', { name: 'Show newest first' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+    });
+
+    it('starts the list again at its top when the order flips, and not otherwise', () => {
+        /** Render the log in an order, with a text size. */
+        const log = (order, fontSize = 0) => (
+            <Viewport>
+                <ChatLog
+                    conversation={conversation}
+                    settings={{ dateSeparators: false, order, fontSize }}
+                    rect={{ width: 900, height: 600 }}
+                    keyboard={keyboard}
+                    orderControl={orderControl(order)}
+                />
+            </Viewport>
+        );
+        const { rerender } = render(log('oldest'));
+        const list = () => screen.getByRole('list', { name: /^Conversation,/ });
+        const first = list();
+        rerender(log('oldest', 18));
+        expect(list()).toBe(first);
+        // A list drawn afresh starts at its first message; one kept would hold the reader's old place,
+        // now at the far end.
+        rerender(log('newest', 18));
+        expect(list()).not.toBe(first);
+    });
+
+    /** Two messages in an order, as the object hands them over: a flip reverses the messages. */
+    const ordered = (order) => (
+        <Viewport>
+            <ChatLog
+                conversation={{
+                    ...conversation,
+                    messages: order === 'newest' ? [...MESSAGES].reverse() : MESSAGES,
+                }}
+                settings={{ dateSeparators: false, order }}
+                rect={{ width: 900, height: 600 }}
+                keyboard={keyboard}
+                orderControl={orderControl(order)}
+            />
+        </Viewport>
+    );
+    const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(() => done())));
+    const rows = () => [...document.querySelectorAll('[data-message-index]')];
+
+    it('leaves focus on the button, and the tab stop on the first message, after a flip', async () => {
+        const { rerender } = render(ordered('oldest'));
+        // The reader moves to the first message, then goes to the button.
+        fireEvent.keyDown(screen.getByRole('list', { name: /^Conversation,/ }), { key: 'Home' });
+        await nextFrame();
+        expect(document.activeElement).toBe(rows()[0]);
+        const button = screen.getByRole('button', { name: 'Show newest first' });
+        button.focus();
+
+        rerender(ordered('newest'));
+        await nextFrame();
+        expect(document.activeElement).toBe(button);
+        expect(rows().map((row) => row.tabIndex)).toEqual([0, -1]);
+        expect(rows()[0]).toHaveTextContent('reload again');
+    });
+
+    it('leaves the button out when it is switched off, and out of a snapshot', () => {
+        renderLog({ showTextSize: false });
+        expect(screen.queryByRole('button', { name: 'Show newest first' })).toBeNull();
+
+        const snapshot = render(
+            <ChatLog
+                conversation={conversation}
+                settings={{ dateSeparators: false }}
+                layout={{ snapshotData: { chatbox: { firstVisibleIndex: 0, openId: null } } }}
+                orderControl={orderControl('newest')}
+            />
+        );
+        expect(
+            within(snapshot.container).queryByRole('button', { name: 'Show newest first' })
+        ).toBeNull();
+    });
+
+    it('brings the bar on its own, with every other control in it switched off', () => {
+        renderLog({ showTextSize: false }, { orderControl: orderControl() });
+        expect(screen.getByRole('button', { name: 'Show newest first' })).toBeInTheDocument();
     });
 });

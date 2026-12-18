@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+    WIDENED_TYPE,
     createWidened,
     ensureState,
     forgetStates,
@@ -7,6 +8,7 @@ import {
     releaseWidened,
     repairStoredGate,
     stateAlreadyExists,
+    stateExists,
     stateNameFor,
     widenedDefinition,
 } from '../../src/qix/whole-conversations';
@@ -26,6 +28,39 @@ const gateOf = () =>
         [ROLES.AUTHOR]: onField('Author', 1),
         [ROLES.THREAD]: onField('ThreadId', 2),
     });
+
+/**
+ * An engine session, as measured on Qlik Sense May 2026.
+ *
+ * Holds its states across page loads, refuses a name it already has, and reads an object naming a
+ * state it does not have in the default one, without complaint.
+ *
+ * @param {string[]} [held] - The states it already holds.
+ * @returns {object} The app handle, with `states` beside it.
+ */
+const engineSession = (held = []) => {
+    const states = new Set(held);
+    let made = 0;
+    return {
+        states,
+        addSessionAlternateState: vi.fn(async (name) => {
+            if (states.has(name)) {
+                throw Object.assign(new Error('Invalid parameters'), {
+                    code: 8,
+                    parameter: 'Used state name',
+                });
+            }
+            states.add(name);
+            return {};
+        }),
+        clearAll: vi.fn().mockResolvedValue(),
+        createSessionObject: vi.fn(async (def) => ({
+            id: `probe${(made += 1)}`,
+            getLayout: async () => ({ readIn: states.has(def.qStateName) ? def.qStateName : '$' }),
+        })),
+        destroySessionObject: vi.fn().mockResolvedValue(true),
+    };
+};
 
 describe('stateNameFor', () => {
     it('names one state per object, so two chatboxes never bound each other', () => {
@@ -418,9 +453,71 @@ describe('a state the engine no longer has', () => {
         };
         const stateName = await ensureState({ app, objectId: 'xy' });
         expect(await createWidened({ app, model, stateName, gate: gateOf() })).toBeNull();
-        expect(app.createSessionObject).not.toHaveBeenCalled();
+        // The probe that looked for the state is all that was created.
+        const types = app.createSessionObject.mock.calls.map(([def]) => def.qInfo.qType);
+        expect(types).not.toContain(WIDENED_TYPE);
 
         await ensureState({ app, objectId: 'xy' });
+        expect(app.addSessionAlternateState).toHaveBeenCalledTimes(1);
+        expect(app.clearAll).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a state the engine still holds after the page was reloaded', () => {
+    beforeEach(() => {
+        forgetStates();
+    });
+
+    it('is found rather than asked for, because the refusal is an error dialog', async () => {
+        const app = engineSession();
+        expect(await ensureState({ app, objectId: 'xy' })).toBe('cqs_xy');
+        expect(app.addSessionAlternateState).toHaveBeenCalledTimes(1);
+
+        // A reload: the page remembers nothing, the engine session remembers the state.
+        forgetStates();
+        expect(await ensureState({ app, objectId: 'xy' })).toBe('cqs_xy');
+        expect(app.addSessionAlternateState).toHaveBeenCalledTimes(1);
+        // Whatever it holds by now is not known here, so it is emptied again (GOTCHAS 54).
+        expect(app.clearAll).toHaveBeenCalledTimes(2);
+    });
+
+    it('is made when the engine does not have it, though another object has one', async () => {
+        const app = engineSession(['cqs_other']);
+        expect(await ensureState({ app, objectId: 'xy' })).toBe('cqs_xy');
+        expect(app.addSessionAlternateState).toHaveBeenCalledWith('cqs_xy');
+    });
+
+    it('is looked for with an object that does not stay behind', async () => {
+        const app = engineSession(['cqs_xy']);
+        expect(await stateExists({ app, name: 'cqs_xy' })).toBe(true);
+        expect(await stateExists({ app, name: 'cqs_zz' })).toBe(false);
+        expect(app.createSessionObject.mock.calls[0][0]).toMatchObject({
+            qStateName: 'cqs_xy',
+            readIn: { qStringExpression: '=StateName()' },
+        });
+        expect(app.destroySessionObject.mock.calls).toEqual([['probe1'], ['probe2']]);
+    });
+
+    it('is asked for when the engine would not say, and the probe is still released', async () => {
+        const app = engineSession();
+        app.createSessionObject.mockResolvedValue({
+            id: 'probe',
+            getLayout: vi.fn().mockRejectedValue(new Error('aborted')),
+        });
+        const warn = vi.fn();
+        expect(await ensureState({ app, objectId: 'xy', logger: { warn } })).toBe('cqs_xy');
+        expect(app.addSessionAlternateState).toHaveBeenCalledTimes(1);
+        expect(app.destroySessionObject).toHaveBeenCalledWith('probe');
+        expect(warn).toHaveBeenCalled();
+    });
+
+    it('is made once when two asks overlap, where the second would have been refused', async () => {
+        const app = engineSession();
+        const names = await Promise.all([
+            ensureState({ app, objectId: 'xy' }),
+            ensureState({ app, objectId: 'xy' }),
+        ]);
+        expect(names).toEqual(['cqs_xy', 'cqs_xy']);
         expect(app.addSessionAlternateState).toHaveBeenCalledTimes(1);
         expect(app.clearAll).toHaveBeenCalledTimes(1);
     });

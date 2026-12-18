@@ -49,6 +49,7 @@ import { Empty } from './states';
 import ConversationList from './ConversationList';
 import LaneBoard, { laneCaption } from './LaneBoard';
 import { lanePlace } from '../chat/lanes';
+import { readOrder } from '../chat/order';
 import { NO_FOCUS, bubbleKey, resolveFocusIndex } from './reader-place';
 
 export { bubbleKey, messageAtTop, returnIndex } from './reader-place';
@@ -132,6 +133,8 @@ function ReloadingLine({ reloading }) {
  * @param {?object} [props.whole] - The whole-conversations toggle: `on` (what the reader chose),
  *     `widened` (whether a widened cube is really in use), `disabled`, `reason` and `onToggle()`;
  *     null in an export, where there is no engine to widen with.
+ * @param {?object} [props.orderControl] - The message order button: `order` ('oldest' or 'newest', as
+ *     shown) and `onToggle()`; null while it is switched off, and in an export.
  * @param {?Function} [props.onCopyMessage] - Copies one message; null while the copy button is off.
  * @param {?object} [props.lanePicking] - How a lane header selects its conversation: `hint`,
  *     `picked` and `onPick(lane)`; null while headers do not select.
@@ -162,6 +165,7 @@ export function ChatLog({
     laneSteps = null,
     onCopyMessage = null,
     whole = null,
+    orderControl = null,
     exportDialog = null,
 }) {
     // State captured when a snapshot was taken. Null for a normal render.
@@ -235,7 +239,20 @@ export function ChatLog({
     // Focus is held by the message, not only its index: a selection or lanes that
     // change move a message to another index (see resolveFocusIndex).
     const [focus, setFocus] = useState(NO_FOCUS);
-    const focusIndex = resolveFocusIndex(focus, messages);
+    // A flip starts the list again at its top, at the first message in the new order. Kept where it
+    // was, the reader would stay at the message they were reading, now at the far end: a reader at the
+    // top of Oldest first who asks for Newest first would be shown the oldest messages, at the bottom.
+    const orderKey = readOrder(settings.order);
+    // So the tab stop starts again there too. Left on the message that had it, it would sit at the far
+    // end, where the new list has not drawn it and nothing could be tabbed to; or, where it is drawn,
+    // take focus from the button that was just pressed.
+    const [focusOrder, setFocusOrder] = useState(orderKey);
+    const flipped = focusOrder !== orderKey;
+    if (flipped) {
+        setFocusOrder(orderKey);
+        setFocus(NO_FOCUS);
+    }
+    const focusIndex = flipped ? -1 : resolveFocusIndex(focus, messages);
     const tabbable = canReceiveTabStop(keyboard);
     // Set when a step has already scrolled to the message focus moves to.
     const revealedRef = useRef(false);
@@ -454,6 +471,8 @@ export function ChatLog({
                   level: 'info',
               }
             : null;
+    // Never in an export, which is drawn in the order the reader had.
+    const orderShown = live ? orderControl : null;
     // Never in an export, which draws the object again without a clipboard to copy to.
     const copyShown = live && Boolean(onCopyMessage) && settings.showMessageCopy !== false;
 
@@ -920,7 +939,9 @@ export function ChatLog({
         ) : null;
 
     // The bar is there when it has something to put in it; it takes no room otherwise.
-    const barShown = Boolean(highlights || searchable || sizeShown || laneSteps || whole);
+    const barShown = Boolean(
+        highlights || searchable || sizeShown || laneSteps || whole || orderShown
+    );
 
     const rootClass = [
         styles.root,
@@ -1012,10 +1033,11 @@ export function ChatLog({
                             : null
                     }
                     view={
-                        sizeShown || whole
+                        sizeShown || whole || orderShown
                             ? {
                                   showSize: sizeShown,
                                   whole,
+                                  order: orderShown,
                                   fontSize,
                                   sizes: [AUTO_FONT_SIZE, ...FONT_SIZES],
                                   tabbable,
@@ -1034,6 +1056,7 @@ export function ChatLog({
             <div className={styles.main}>
                 {board ? (
                     <LaneBoard
+                        key={orderKey}
                         ref={bodyRef}
                         board={board}
                         renderRow={renderRow}
@@ -1050,12 +1073,15 @@ export function ChatLog({
                     />
                 ) : (
                     <ConversationList
+                        key={orderKey}
                         ref={bodyRef}
                         messages={messages}
                         dayGroups={dayGroups}
                         renderItem={renderRow}
                         renderAll={renderAll}
                         live={live}
+                        // Always at the top, in either order: Oldest first opens where the
+                        // conversation starts, not on the newest message as a chat app would.
                         initialIndex={snapshot?.firstVisibleIndex ?? 0}
                         label={`Conversation, ${messages.length} messages`}
                         busy={Boolean(reloading)}

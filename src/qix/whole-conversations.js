@@ -27,6 +27,9 @@ import { CONTEXT_GATE_CID, gateDimensionExpression } from './context-gate';
 /** The session object's type, visible in engine logs. */
 export const WIDENED_TYPE = 'chatbox-widened';
 
+/** The type of the session object that looks for a state, likewise. */
+export const STATE_PROBE_TYPE = 'chatbox-state-probe';
+
 /**
  * The session states already made in this browsing context.
  *
@@ -35,6 +38,9 @@ export const WIDENED_TYPE = 'chatbox-widened';
  * does. Asking twice is refused — "Invalid parameters", parameter "Used state name", code 8 — and a
  * refused engine call reaches the reader as Qlik Sense's own error dialog, whether or not the
  * promise was caught. So the asking is remembered here, outside any component, and done once.
+ *
+ * The engine session outlives the page too, and a reload empties this set: what it does not name is
+ * looked for in the engine before it is asked for ({@link stateExists}).
  */
 const statesMade = new Set();
 
@@ -47,6 +53,14 @@ const statesMade = new Set();
  * still holding the reader's selections is worse than no state at all (GOTCHAS 54).
  */
 const statesEmptied = new Set();
+
+/**
+ * The asks still under way, by state name.
+ *
+ * A second ask for the same state joins the first. Each would otherwise find no state and make one,
+ * and the slower of the two would be refused.
+ */
+const statesPending = new Map();
 
 /**
  * Tell whether a refusal means the state is already there.
@@ -112,7 +126,42 @@ export function gateDimension(gate) {
 }
 
 /**
- * Create the object's session alternate state, once per session.
+ * Tell whether the engine session already holds a state, without provoking a refusal.
+ *
+ * The app layout does not list session states, and asking for one that is there is refused. But an
+ * object that names a state nobody made is read in the default one, without complaint, and
+ * `StateName()` inside it says which state it really was: `$` for the default, the name itself when
+ * the state exists (GOTCHAS 52).
+ *
+ * @param {object} request - What to look for.
+ * @param {object} request.app - The app handle.
+ * @param {string} request.name - The state's name.
+ * @param {object} [request.logger] - Where a refusal is reported.
+ * @returns {Promise<boolean>} True when the state is there; false when it is not, or nobody can say.
+ */
+export async function stateExists({ app, name, logger }) {
+    let probe = null;
+    try {
+        probe = await app.createSessionObject({
+            qInfo: { qType: STATE_PROBE_TYPE },
+            qStateName: name,
+            readIn: { qStringExpression: '=StateName()' },
+        });
+        const layout = await probe.getLayout();
+        return layout?.readIn === name;
+    } catch (error) {
+        // Not knowing is no reason to give up: the state is asked for, as if it were not there.
+        logger?.warn?.('whole conversations: could not look for the session state:', error);
+        return false;
+    } finally {
+        await releaseWidened({ app, object: probe, logger });
+    }
+}
+
+/**
+ * Make the object's session alternate state ready to be read in: there, and empty.
+ *
+ * Made once per engine session, emptied once per page load.
  *
  * @param {object} request - What to create it on.
  * @param {object} request.app - The app handle.
@@ -120,18 +169,44 @@ export function gateDimension(gate) {
  * @param {object} [request.logger] - Where a refusal is reported.
  * @returns {Promise<?string>} The state's name, or null when the engine refused.
  */
-export async function ensureState({ app, objectId, logger }) {
+export function ensureState({ app, objectId, logger }) {
     const name = stateNameFor(objectId);
+    if (!statesPending.has(name)) {
+        const asking = prepareState({ app, name, logger }).finally(() => {
+            // Only its own entry: the states may have been forgotten, and asked for again, since.
+            if (statesPending.get(name) === asking) statesPending.delete(name);
+        });
+        statesPending.set(name, asking);
+    }
+    return statesPending.get(name);
+}
+
+/**
+ * Do the work of {@link ensureState}, for one ask at a time.
+ *
+ * @param {object} request - What to create it on.
+ * @param {object} request.app - The app handle.
+ * @param {string} request.name - The state's name.
+ * @param {object} [request.logger] - Where a refusal is reported.
+ * @returns {Promise<?string>} The state's name, or null when the engine refused.
+ */
+async function prepareState({ app, name, logger }) {
     if (statesEmptied.has(name)) return name;
     if (!statesMade.has(name)) {
-        try {
-            await app.addSessionAlternateState(name);
-        } catch (error) {
-            // The name being taken is the outcome asked for, however the engine phrases it. The
-            // state is then as old as the mount that made it, and carries whatever it was born with.
-            if (!stateAlreadyExists(error)) {
-                logger?.warn?.('whole conversations: the engine refused a session state:', error);
-                return null;
+        if (!(await stateExists({ app, name, logger }))) {
+            try {
+                await app.addSessionAlternateState(name);
+            } catch (error) {
+                // The name being taken is the outcome asked for, however the engine phrases it. It
+                // was looked for first, so this is another page on the same session getting there
+                // in between, or an engine that would not say.
+                if (!stateAlreadyExists(error)) {
+                    logger?.warn?.(
+                        'whole conversations: the engine refused a session state:',
+                        error
+                    );
+                    return null;
+                }
             }
         }
         // Remembered the moment the engine has it, before the emptying that may still fail: the
@@ -178,6 +253,7 @@ function forgetState(name) {
 export function forgetStates() {
     statesMade.clear();
     statesEmptied.clear();
+    statesPending.clear();
 }
 
 /**
@@ -247,7 +323,7 @@ export async function createWidened({ app, model, stateName, gate, logger }) {
 }
 
 /**
- * Destroy a widened cube.
+ * Destroy a session object made here: a widened cube, or the probe that looked for a state.
  *
  * @param {object} request - What to release.
  * @param {object} request.app - The app handle.
@@ -260,7 +336,7 @@ export async function releaseWidened({ app, object, logger }) {
     try {
         await app.destroySessionObject(object.id);
     } catch (error) {
-        logger?.warn?.('whole conversations: the widened cube could not be released:', error);
+        logger?.warn?.('whole conversations: a session object could not be released:', error);
     }
 }
 

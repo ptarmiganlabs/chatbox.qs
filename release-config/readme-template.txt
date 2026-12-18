@@ -108,6 +108,11 @@ something in it. "Show search box" and "Show overview ruler" are under
 "Text size" in the bar sets how large the conversation is drawn -- bodies,
 names, times, badges -- while Density goes on deciding spacing and avatars.
 
+Messages read like a chat by default: oldest first, newest at the bottom
+("Message order" under "Behaviour"). "Show newest first" in the bar flips it
+for the reader, until the setting itself changes; "Show message order button"
+under "Behaviour" takes the button away.
+
 Right-click the object to copy the conversation as text or as JSON. One
 message on its own is copied from the button in its upper corner, which
 appears under the pointer or the keyboard; "Show copy button on messages"
