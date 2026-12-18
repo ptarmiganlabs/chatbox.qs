@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.1.1](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.1.0...chatbox-qs-v1.1.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* the Own participant help no longer suggests =OSUser() alone ([3e58871](https://github.com/ptarmiganlabs/chatbox.qs/commit/3e58871c83abad0a9074ccf74ce3929b96bd1c73))
+
+
+### Miscellaneous
+
+* **deps:** bump googleapis/release-please-action from 5.0.1 to 5.0.2 ([d084ec2](https://github.com/ptarmiganlabs/chatbox.qs/commit/d084ec29ecc574c5cd492f0a88d69aa793ffdac7))
+* **deps:** bump googleapis/release-please-action from 5.0.1 to 5.0.2 ([57fc84d](https://github.com/ptarmiganlabs/chatbox.qs/commit/57fc84db116b1c6543f8c04be46fb654639f85cd))
+* **deps:** clear the minimatch and semver advisories ([2b1d658](https://github.com/ptarmiganlabs/chatbox.qs/commit/2b1d658beb37e24038c214ad7a1cdd77d7d541a5))
+* **deps:** update the nebula CLI packages, glob and other build tools ([d2f9dcf](https://github.com/ptarmiganlabs/chatbox.qs/commit/d2f9dcf4db00d33550549eee0340ca1c3fb8524c))
+* **deps:** update the pinned GitHub Actions ([65ceecf](https://github.com/ptarmiganlabs/chatbox.qs/commit/65ceecf012f538fe89e9a501f7aaa29e5fa0b115))
+* **deps:** update vite, vitest, cross-spawn, undici and cyclonedx-npm ([47a6d6e](https://github.com/ptarmiganlabs/chatbox.qs/commit/47a6d6e561a9f2f957732ab591a8985f46d35942))
+
+
+### Documentation
+
+* mark the Own participant draft published ([1bf5cf2](https://github.com/ptarmiganlabs/chatbox.qs/commit/1bf5cf2f1ff7415d5c9ce420df47ae1c79823954))
+* mark the three 1.1.0 drafts published ([1d0ba1c](https://github.com/ptarmiganlabs/chatbox.qs/commit/1d0ba1c6cbcd14f07324781ec9f39c856096c0c4))
+* the bug form's example names a person as Own participant ([be66e7b](https://github.com/ptarmiganlabs/chatbox.qs/commit/be66e7b3935187a2b6fdcd3a61e3c683ed0b9b9c))
+
 ## [1.1.0](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.0.1...chatbox-qs-v1.1.0) (2026-12-18)
 
 
