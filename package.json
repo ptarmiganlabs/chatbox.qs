@@ -94,5 +94,8 @@
     },
     "peerDependencies": {
         "@nebula.js/stardust": ">=7.0.0"
+    },
+    "overrides": {
+        "readdir-glob": "^4.0.0"
     }
 }
