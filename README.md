@@ -163,8 +163,9 @@ many messages it has.
 - **Which conversations:** the ones with the latest activity — the latest timestamp, or where there is
   none, the latest place in the cube — most recent on the left. **Most conversations side by side** (1–10,
   default 4) caps them, and a narrow object fits fewer, each lane at least 220 pixels wide. When some are
-  not shown, a line above the lanes says so, e.g. **4 of 12 conversations**; select conversations to
-  choose which.
+  not shown, the bar says so, e.g. **1–4 of 12**; select conversations to choose which. A line above the
+  lanes says it when the message limit cut the rows short, e.g. **4 of 12 conversations among the newest
+  5,000 of 12,000 rows**, and in an image or PDF export, which has no such counter.
 - **Linked scrolling** (the default) lines the lanes up in time, with one scrollbar for all of them.
   Messages are laid out in rows: a row holds at most one message per lane, everything in a row follows
   everything above it, a row never crosses a day, and messages side by side were sent within **Group
@@ -180,8 +181,10 @@ many messages it has.
   lane has no value behind it and is not clickable. A click Qlik Sense refuses — the field is locked —
   says so in the corner and ends the selection, since Sense has already let go of everything picked
   in it.
-- **When there are more conversations than fit**, the bar steps through them: **◂ 1–4 of 12 ▸**, a
-  windowful at a time, down the same ranking. A selection that leaves fewer conversations pulls the
+- **When there are more conversations than fit**, the arrows at the two ends of the lane headers bring
+  the next or the previous ones, a windowful at a time, down the same ranking, and say how many there
+  are that way: **8 ›**. An arrow with none left that way stays, greyed out. The bar has the same two
+  steps, around **1–4 of 12**. A selection that leaves fewer conversations pulls the
   window back on its own; otherwise it stays where you put it.
 - Needs a _Conversation / thread_ dimension; without one, a banner says so and the conversation shows as
   one.
@@ -422,13 +425,14 @@ searched. Nothing is selected.
 
 The controls sit in groups, each a tinted pill, so one is never mistaken for another:
 
-- **The find box** — what is typed, how many matches there are, and **▲ ▼** to step them.
+- **The find box** — what is typed, how many matches there are, and arrows up and down to step them.
 - **Keywords** — a swatch drawn as this conversation's highlights are drawn, how many there are, and
-  **◂ ▸** to step them. It appears while there are highlighted values.
-- **Conversations** — **◂ 1–4 of 12 ▸**, with conversations side by side and more of them than fit.
+  arrows left and right to step them. It appears while there are highlighted values.
+- **Conversations** — **‹ 1–4 of 12 ›**, with conversations side by side and more of them than fit.
 - **Show newest first**, **Text size**, and whatever else the view offers.
 
-On a narrow object the groups move below the highlight summary rather than squeezing it.
+Every control has a tooltip that says what it does, with the keys that do the same. On a narrow object
+the groups move below the highlight summary rather than squeezing it.
 
 ### Text size
 

@@ -691,7 +691,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding: 4px 8px;
+    padding: 3px 8px;
     border-bottom: 1px solid var(--cqs-border, #d9d9d9);
     font-size: 11px;
     color: var(--cqs-muted, #6c6c6c);
@@ -720,6 +720,7 @@
     justify-content: flex-end;
     align-items: center;
     gap: 4px;
+    min-width: 0;
     margin-left: auto;
 }
 
@@ -730,7 +731,12 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    padding: 1px 6px;
+    /* Never wider than the bar, or the last button of a group is cut off on an object as narrow as a
+       lane: the search box gives way instead. */
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 6px;
     border-radius: 999px;
     background: var(--cqs-groupbg, rgba(0, 0, 0, 0.055));
 }
@@ -932,19 +938,35 @@ button.chip:focus-visible {
     border-color: #b3261e;
 }
 
+/* A step button fills its group's height, so it is as large as it can be without making the bar taller,
+   and has a border and a face of its own: 14 px of bare glyph was neither found nor hit. */
 .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: none;
-    min-width: 1.6em;
-    height: 1.6em;
-    padding: 0 2px;
-    border: 1px solid transparent;
-    border-radius: 3px;
-    background: transparent;
+    box-sizing: border-box;
+    width: 26px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--cqs-border, #d9d9d9);
+    border-radius: 4px;
+    background: var(--cqs-bg, #ffffff);
     color: var(--cqs-text, #404040);
     font: inherit;
-    font-size: 0.8em;
-    line-height: 1;
     cursor: pointer;
+}
+
+.step .icon,
+.lanePage .icon {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2;
+}
+
+.step:hover:not(:disabled) {
+    border-color: var(--cqs-muted, #6c6c6c);
+    background: var(--cqs-pressed, rgba(0, 0, 0, 0.08));
 }
 
 .step:disabled {
@@ -1080,6 +1102,59 @@ button.laneHeader[aria-pressed='true'] .laneCount {
 }
 
 button.laneHeader:focus-visible {
+    outline: 2px solid var(--cqs-focus, #3f8ab3);
+    outline-offset: -2px;
+}
+
+/* The first and the last lane's header, with the button that brings the conversations beyond it. */
+.laneHead {
+    flex: none;
+    display: flex;
+    min-width: 0;
+}
+
+.laneHead > .laneHeader {
+    flex: 1 1 0;
+    width: auto;
+}
+
+/* Filled, where a header is plain: it pages, and a click on the header beside it selects. The colours
+   are the same on a light and a dark theme, white on blue at 4.7 to 1. */
+.lanePage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: 2px;
+    box-sizing: border-box;
+    min-width: 40px;
+    padding: 0 6px;
+    border: 0;
+    border-bottom: 1px solid var(--cqs-border, #d9d9d9);
+    background: #4477aa;
+    color: #ffffff;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.lanePage:hover:not([aria-disabled='true']) {
+    background: #335f8c;
+}
+
+.lanePage[aria-disabled='true'] {
+    background: var(--cqs-groupbg, rgba(0, 0, 0, 0.055));
+    color: var(--cqs-muted, #6c6c6c);
+    cursor: default;
+}
+
+.lanePage[aria-disabled='true'] .icon {
+    opacity: 0.5;
+}
+
+.lanePage:focus-visible {
     outline: 2px solid var(--cqs-focus, #3f8ab3);
     outline-offset: -2px;
 }

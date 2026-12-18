@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog from '../../src/ui/ChatLog';
+import { ICONS } from '../../src/ui/controls';
 import { AUTO_FONT_SIZE } from '../../src/highlight/settings';
 import { createConversationFinder } from '../../src/highlight/conversation-finder';
 
@@ -120,11 +121,12 @@ describe('ChatLog text size', () => {
 describe('ChatLog toolbar groups', () => {
     it('keeps the find box and the keywords in groups of their own', () => {
         // A reader who mistakes one group for the other has been failed by the toolbar: the find box
-        // steps with ▲▼ and the keywords with ◂▸, and each counts in its own pill.
+        // steps up and down and the keywords left and right, and each counts in its own pill.
         renderLog({}, { search: searchProp() });
         const search = screen.getByRole('search');
         expect(within(search).getByRole('searchbox', { name: 'Search messages' })).toBeTruthy();
-        expect(within(search).getByRole('button', { name: 'Next match' })).toHaveTextContent('▼');
+        const next = within(search).getByRole('button', { name: 'Next match' });
+        expect(next.querySelector('path')).toHaveAttribute('d', ICONS.down[0]);
         expect(screen.queryByRole('group', { name: 'Keywords' })).toBeNull();
     });
 
@@ -134,6 +136,69 @@ describe('ChatLog toolbar groups', () => {
         expect(screen.queryByRole('search')).toBeNull();
         // The bar is still there for the text size, and takes no more room than that.
         expect(screen.getByRole('combobox', { name: 'Text size' })).toBeTruthy();
+    });
+});
+
+describe('ChatLog toolbar tooltips', () => {
+    const order = (over = {}) => ({ order: 'oldest', onToggle: vi.fn(), ...over });
+    const whole = (over = {}) => ({
+        on: false,
+        widened: false,
+        disabled: false,
+        reason: '',
+        onToggle: vi.fn(),
+        ...over,
+    });
+
+    it('says what every control does, beyond its name', () => {
+        const { container } = renderLog(
+            {},
+            {
+                search: searchProp(),
+                whole: whole(),
+                orderControl: order(),
+                laneSteps: { first: 2, shown: 2, total: 9, onStep: vi.fn() },
+            }
+        );
+        const bar = container.querySelector('[role="search"]').parentElement;
+        const controls = [...bar.querySelectorAll('button, input, select')];
+        expect(controls).toHaveLength(8);
+        for (const control of controls) {
+            const name = control.getAttribute('aria-label');
+            const [first, second] = control.title.split('\n');
+            expect(first, name).toContain(name);
+            expect(second, name).toBeTruthy();
+        }
+        // The counters answer too: their own, or the group's they sit in.
+        for (const counter of bar.querySelectorAll('[role="status"]')) {
+            expect(counter.closest('[title]'), counter.textContent).not.toBeNull();
+        }
+    });
+
+    it('names the keys a control answers to', () => {
+        renderLog({}, { search: searchProp() });
+        expect(screen.getByRole('searchbox').title).toContain('(Ctrl+F)');
+        expect(screen.getByRole('button', { name: 'Next match' }).title).toContain('(F3)');
+    });
+
+    it('says why a step button does nothing, when there is nothing to step to', () => {
+        renderLog({}, { search: searchProp() });
+        const next = screen.getByRole('button', { name: 'Next match' });
+        expect(next).toBeDisabled();
+        expect(next.title).toContain('There is no search match to go to');
+    });
+
+    it('says what the next click on a toggle does, whichever way it stands', () => {
+        const { unmount } = renderLog({}, { whole: whole(), orderControl: order() });
+        const wholeName = { name: 'Show whole conversations' };
+        const orderName = { name: 'Show newest first' };
+        expect(screen.getByRole('button', wholeName).title).toContain('Shows the rest');
+        expect(screen.getByRole('button', orderName).title).toContain('Puts the newest');
+        unmount();
+
+        renderLog({}, { whole: whole({ on: true }), orderControl: order({ order: 'newest' }) });
+        expect(screen.getByRole('button', wholeName).title).toContain('Click to show only');
+        expect(screen.getByRole('button', orderName).title).toContain('Click to put the oldest');
     });
 });
 

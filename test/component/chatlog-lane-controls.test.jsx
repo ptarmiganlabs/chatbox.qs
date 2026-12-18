@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog from '../../src/ui/ChatLog';
-import { buildBoard } from '../../src/chat/lanes';
+import { buildBoard, laneWindowStart } from '../../src/chat/lanes';
 
 /** Wrap in the mock viewport Virtuoso needs to render rows in jsdom. */
 function Viewport({ children }) {
@@ -135,9 +136,11 @@ describe('stepping the window of conversations', () => {
         const group = screen.getByRole('group', { name: 'Conversations shown' });
         expect(within(group).getByText('1–2 of 5')).toBeInTheDocument();
         // At the start of the ranking there is nothing earlier to step to.
-        expect(within(group).getByRole('button', { name: 'Earlier conversations' })).toBeDisabled();
+        expect(
+            within(group).getByRole('button', { name: 'Previous conversations' })
+        ).toBeDisabled();
 
-        fireEvent.click(within(group).getByRole('button', { name: 'Later conversations' }));
+        fireEvent.click(within(group).getByRole('button', { name: 'Next conversations' }));
         expect(onStep).toHaveBeenCalledWith(1);
         unmount();
 
@@ -155,6 +158,98 @@ describe('stepping the window of conversations', () => {
     it('leaves the group out when every conversation is already shown', () => {
         renderLanes({ max: 10 });
         expect(screen.queryByRole('group', { name: 'Conversations shown' })).toBeNull();
+    });
+});
+
+describe('paging from the ends of the lane headers', () => {
+    /** Lanes that really step, as the object steps them, starting at an offset. */
+    function Stepping({ max, start, scroll, meta }) {
+        const [offset, setOffset] = useState(start);
+        const board = buildBoard(MESSAGES, { max, scroll, offset });
+        return (
+            <ChatLog
+                conversation={{
+                    messages: board.messages,
+                    participants: new Map(),
+                    meta: { total: board.messages.length, truncated: false, ...meta },
+                    diagnostics: [],
+                }}
+                board={board}
+                settings={settings}
+                rect={{ width: 900, height: 600 }}
+                keyboard={keyboard}
+                laneSteps={{
+                    first: board.first,
+                    shown: board.lanes.length,
+                    total: board.total,
+                    onStep: (direction) =>
+                        setOffset(laneWindowStart(board.first + direction * max, max, board.total)),
+                }}
+            />
+        );
+    }
+    const renderStepping = ({ max = 2, start = 0, scroll = 'free', meta = {} } = {}) =>
+        render(<Stepping max={max} start={start} scroll={scroll} meta={meta} />, {
+            wrapper: Viewport,
+        });
+    const names = (container) =>
+        [...container.querySelectorAll('section')].map((s) => s.getAttribute('aria-label'));
+
+    it.each(['free', 'linked'])('brings the conversations beyond the lanes, %s', (scroll) => {
+        const { container } = renderStepping({ scroll });
+        expect(names(container)).toEqual(['T4', 'T3']);
+
+        fireEvent.click(screen.getByRole('button', { name: '3 next conversations' }));
+        expect(names(container)).toEqual(['T2', 'T1']);
+        expect(screen.getByRole('button', { name: '1 next conversation' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: '2 previous conversations' }));
+        expect(names(container)).toEqual(['T4', 'T3']);
+    });
+
+    it('stays in place at an end, doing nothing, so no click lands on the header instead', () => {
+        const { container } = renderStepping();
+        const back = screen.getByRole('button', { name: 'No previous conversations' });
+        expect(back).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.click(back);
+        expect(names(container)).toEqual(['T4', 'T3']);
+    });
+
+    it.each(['free', 'linked'])(
+        'keeps the focus of a reader who pages by keyboard, %s',
+        (scroll) => {
+            // The button goes with its lane's header, and focus with it, unless it is handed on.
+            renderStepping({ max: 1, scroll });
+            screen.getByRole('button', { name: '4 next conversations' }).focus();
+            for (const left of ['3 next conversations', '2 next conversations']) {
+                fireEvent.click(document.activeElement);
+                expect(document.activeElement).toHaveAccessibleName(left);
+            }
+            fireEvent.click(document.activeElement);
+            fireEvent.click(document.activeElement);
+            expect(document.activeElement).toHaveAccessibleName('No next conversations');
+        }
+    );
+
+    it('gives the line above the lanes back to the messages, unless it has more to say', () => {
+        const { unmount } = renderStepping();
+        expect(screen.getByText('1–2 of 5')).toBeInTheDocument();
+        expect(screen.queryByText('2 of 5 conversations')).toBeNull();
+        unmount();
+
+        renderStepping({
+            meta: { truncated: true, truncatedTo: 'newest', rowsLoaded: 5000, total: 12000 },
+        });
+        expect(
+            screen.getByText('2 of 5 conversations among the newest 5,000 of 12,000 rows')
+        ).toBeInTheDocument();
+    });
+
+    it('is left out when every conversation is shown, and in an export', () => {
+        renderLanes({ max: 2 });
+        expect(screen.queryByRole('button', { name: /conversations?$/ })).toBeNull();
+        // An export has no bar to count them, so the line stays.
+        expect(screen.getByText('2 of 5 conversations')).toBeInTheDocument();
     });
 });
 

@@ -9,11 +9,12 @@
  *
  * Conversation names are field data, and reach the DOM as React children and attributes only.
  */
-import { useImperativeHandle, useMemo, useRef } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { buildDayGroups } from '../chat/grouping';
 import { conversationsShownText, rowDayGroups } from '../chat/lanes';
 import { counted, formatCount } from '../util/format';
 import ConversationList from './ConversationList';
+import { ICONS, Icon, tooltip } from './controls';
 import styles from './chat.module.css';
 
 /**
@@ -39,6 +40,50 @@ export function laneCaption(board, meta = {}) {
 }
 
 /**
+ * Render the button at one end of the lane headers, which brings the conversations beyond it.
+ *
+ * It sits where the lanes run out, since that is where a reader looks for more of them, and says how
+ * many there are that way. With none it stays, marked disabled: a button that went would leave a header
+ * under the pointer, and the next click would select that conversation. It is `aria-disabled` rather
+ * than `disabled` so it keeps the focus of a reader who pages with the keyboard.
+ *
+ * @param {object} props - Component props.
+ * @param {object} [props.ref] - Receives the button.
+ * @param {number} props.direction - -1 for the ones before, 1 for the ones after.
+ * @param {number} props.count - How many conversations there are that way.
+ * @param {boolean} props.tabbable - Whether it takes the object's tab stop.
+ * @param {Function} props.onClick - What a click does, while there are any.
+ * @returns {object} The rendered button.
+ */
+function PageButton({ ref, direction, count, tabbable, onClick }) {
+    const back = direction < 0;
+    const where = back ? 'previous' : 'next';
+    const label =
+        count > 0
+            ? `${formatCount(count)} ${where} ${count === 1 ? 'conversation' : 'conversations'}`
+            : `No ${where} conversations`;
+    const activity = back ? 'more' : 'less';
+    const hint = count > 0 ? `Shows the ones with ${activity} recent activity` : '';
+    const icon = <Icon paths={back ? ICONS.left : ICONS.right} />;
+    return (
+        <button
+            ref={ref}
+            type="button"
+            className={styles.lanePage}
+            title={tooltip(label, hint)}
+            aria-label={label}
+            aria-disabled={count > 0 ? undefined : 'true'}
+            tabIndex={tabbable ? 0 : -1}
+            onClick={count > 0 ? onClick : undefined}
+        >
+            {back ? icon : null}
+            {count > 0 ? <span>{formatCount(count)}</span> : null}
+            {back ? null : icon}
+        </button>
+    );
+}
+
+/**
  * Render the conversations side by side.
  *
  * @param {object} props - Component props.
@@ -61,6 +106,8 @@ export function laneCaption(board, meta = {}) {
  * @param {?object} [props.picking] - How a lane header selects its conversation: `tabbable`,
  *   `hint`, `picked` (the keys picked in the open selection session, or null) and `onPick(lane)`;
  *   null while headers do not select.
+ * @param {?object} [props.paging] - Stepping the window of conversations from the ends of the headers:
+ *   `first`, `shown`, `total`, `tabbable` and `onStep(direction)`; null while all of them are shown.
  * @returns {object} The rendered lanes.
  */
 export function LaneBoard({
@@ -74,6 +121,7 @@ export function LaneBoard({
     busy = false,
     caption = null,
     picking = null,
+    paging = null,
     onKeyDown,
     onRange,
     renderRuler,
@@ -93,6 +141,21 @@ export function LaneBoard({
 
     const latest = useRef(null);
     latest.current = { board };
+
+    // The buttons at the ends of the headers, by direction, and the one to focus again after a step: a
+    // lane's header goes with its lane, and the button in it, so a reader who pages with the keyboard
+    // would be dropped out of the object at every press.
+    const pageButtons = useRef({});
+    const refocusRef = useRef(null);
+    useLayoutEffect(() => {
+        const direction = refocusRef.current;
+        refocusRef.current = null;
+        const button = direction === null ? null : pageButtons.current[direction];
+        if (!button) return;
+        // Only focus that was lost with the old button: a reader who has moved on keeps their place.
+        const { activeElement, body } = button.ownerDocument;
+        if (activeElement === null || activeElement === body) button.focus({ preventScroll: true });
+    }, [board]);
 
     /**
      * Get the handle of the list a message is in: its lane's, or the list of rows.
@@ -268,6 +331,52 @@ export function LaneBoard({
         );
     };
 
+    /**
+     * Render the button at one end of the headers.
+     *
+     * @param {number} direction - -1 for the start, 1 for the end.
+     * @param {number} count - How many conversations there are that way.
+     * @returns {object} The button.
+     */
+    const pageButton = (direction, count) => (
+        <PageButton
+            ref={(node) => {
+                // Only its own entry: the button in the lane that comes may attach first.
+                if (node) pageButtons.current[direction] = node;
+            }}
+            direction={direction}
+            count={count}
+            tabbable={paging.tabbable}
+            onClick={(event) => {
+                const button = event.currentTarget;
+                refocusRef.current =
+                    button.ownerDocument.activeElement === button ? direction : null;
+                paging.onStep(direction);
+            }}
+        />
+    );
+
+    /**
+     * Render what is above a lane: its header, and beside the first and the last lane's, the buttons
+     * that bring the conversations beyond them.
+     *
+     * @param {object} lane - The lane.
+     * @param {number} number - The lane's number.
+     * @returns {object} The header, with any button beside it.
+     */
+    const head = (lane, number) => {
+        const isFirst = number === 0;
+        const isLast = number === board.lanes.length - 1;
+        if (!paging || (!isFirst && !isLast)) return header(lane);
+        return (
+            <div className={styles.laneHead}>
+                {isFirst ? pageButton(-1, paging.first) : null}
+                {header(lane)}
+                {isLast ? pageButton(1, paging.total - paging.first - paging.shown) : null}
+            </div>
+        );
+    };
+
     if (board.rows) {
         const { rows, laneOf, lanes } = board;
         const ruler = renderRuler?.(null) ?? null;
@@ -303,7 +412,7 @@ export function LaneBoard({
                 <div className={styles.laneHeaders} data-ruler={ruler ? 'true' : undefined}>
                     {lanes.map((lane, number) => (
                         <section key={lane.key} aria-label={lane.label} data-lane={number}>
-                            {header(lane)}
+                            {head(lane, number)}
                         </section>
                     ))}
                 </div>
@@ -353,7 +462,7 @@ export function LaneBoard({
                             onWheel={use}
                             onFocusCapture={use}
                         >
-                            {header(lane)}
+                            {head(lane, number)}
                             <div className={styles.laneBody}>
                                 <ConversationList
                                     ref={refFor(lane.key)}
