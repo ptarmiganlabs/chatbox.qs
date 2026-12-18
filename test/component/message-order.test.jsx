@@ -20,7 +20,7 @@ vi.mock('@nebula.js/stardust', async () => {
         useState,
         useElement: () => host.current.element,
         useModel: () => host.current.model,
-        useApp: () => null,
+        useApp: () => host.current.app,
         useTheme: () => host.current.theme,
         useRect: () => host.current.rect,
         useSelections: () => host.current.selections,
@@ -64,7 +64,10 @@ const layoutWith = (chatbox = {}, held = COUNT) => ({
     qInfo: { qId: 'obj' },
     qHyperCube: {
         qSize: { qcx: 4, qcy: COUNT },
-        qDimensionInfo: [{ cId: 'd_msgid' }, { cId: 'd_author' }],
+        qDimensionInfo: [
+            { cId: 'd_msgid', qGroupFieldDefs: ['MsgId'] },
+            { cId: 'd_author', qGroupFieldDefs: ['Author'] },
+        ],
         qMeasureInfo: [{ cId: 'm_text' }, { cId: 'm_dupcheck' }],
         qDataPages: [
             {
@@ -77,15 +80,54 @@ const layoutWith = (chatbox = {}, held = COUNT) => ({
     chatbox: { virtualize: false, dateSeparators: false, ...chatbox },
 });
 
+/**
+ * An app that makes a widened cube beside the object: `held` rows of the six, which a selection
+ * changes at once, whatever layout the object still has of it.
+ */
+function widenedApp(layout) {
+    const app = {
+        held: COUNT,
+        wide: null,
+        addSessionAlternateState: async () => ({}),
+        clearAll: async () => {},
+        destroySessionObject: async () => true,
+        createSessionObject: async (definition) => {
+            if (!definition.qHyperCubeDef) return { id: 'probe', getLayout: async () => ({}) };
+            app.wide = {
+                id: 'wide',
+                on: () => {},
+                removeListener: () => {},
+                getLayout: async () => ({
+                    qHyperCube: {
+                        ...layout.qHyperCube,
+                        qSize: { qcx: 4, qcy: app.held },
+                        qDataPages: [],
+                    },
+                }),
+                getHyperCubeData: vi.fn(async (_path, [area]) => [
+                    {
+                        qArea: area,
+                        qMatrix: ROWS.slice(0, app.held).slice(area.qTop, area.qTop + area.qHeight),
+                    },
+                ]),
+            };
+            return app.wide;
+        },
+    };
+    return app;
+}
+
 /** Put the object on a sheet. */
-async function mount(layout) {
+async function mount(layout, app = null) {
     const element = document.createElement('div');
     document.body.append(element);
     host.current = {
+        app,
         element,
         layout,
         model: {
             getProperties: async () => ({}),
+            getEffectiveProperties: async () => ({ qHyperCubeDef: { qDimensions: [] } }),
             getHyperCubeData: vi.fn(async (_path, [area]) => [
                 { qArea: area, qMatrix: ROWS.slice(area.qTop, area.qTop + area.qHeight) },
             ]),
@@ -189,13 +231,20 @@ describe('the message order, through the object', () => {
         expect(shown(element)).toEqual(['6', '5']);
     });
 
-    it('reads no other rows while a selection is open, when the cube is not the size it was', async () => {
-        const layout = layoutWith({ maxMessages: 2 }, 2);
-        const { element, model, relayout } = await mount(layout);
-        // The selection opens between two renders: the click itself is turned down, and says why.
+    it('reads no widened rows while a selection is open, when that cube is not the size it was', async () => {
+        const layout = layoutWith({ maxMessages: 2, wholeConversations: true }, 2);
+        const app = widenedApp(layout);
+        const { element, relayout } = await mount(layout, app);
+        expect(element).toHaveTextContent('matching the selection');
+        expect(shown(element)).toEqual(['1', '2']);
+
+        // The selection opens between two renders, and the widened cube shrinks to it at once: the
+        // click itself is turned down, and says why.
         host.current.selecting = true;
+        app.held = 2;
+        app.wide.getHyperCubeData.mockClear();
         await press(element);
-        expect(model.getHyperCubeData).not.toHaveBeenCalled();
+        expect(app.wide.getHyperCubeData).not.toHaveBeenCalled();
         expect(shown(element)).toEqual(['1', '2']);
         expect(element).toHaveTextContent('confirm or cancel the selection first');
         // And from the next render on the button itself says so.
@@ -206,7 +255,19 @@ describe('the message order, through the object', () => {
             })
         ).toBeDisabled();
 
+        // Cancelled: every row is back, and the button with them.
         host.current.selecting = false;
+        app.held = COUNT;
+        await relayout({ ...layout });
+        await press(element);
+        expect(shown(element)).toEqual(['6', '5']);
+    });
+
+    it("reads the other end of the object's own cube while a selection is open", async () => {
+        // Sense leaves that cube as it was until the selection is confirmed.
+        const layout = layoutWith({ maxMessages: 2 }, 2);
+        const { element, relayout } = await mount(layout);
+        host.current.selecting = true;
         await relayout({ ...layout });
         await press(element);
         expect(shown(element)).toEqual(['6', '5']);

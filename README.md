@@ -452,9 +452,10 @@ opens at the top, on the first message in that order.
   the newest message is at the top. It gives way the moment **Message order** itself changes, so a
   developer who changes the order is not overruled by a reader's old pick.
 - A flip starts the conversation again at its top, at the first message in the new order.
-- When a flip has to read other rows (see [Maximum messages](#maximum-messages)), the button is
-  disabled while a selection in the object is waiting to be confirmed or cancelled. If the engine cannot
-  read those rows, the conversation stays as it was and a notice in the corner says so.
+- When a flip has to read other rows (see [Maximum messages](#maximum-messages)) and the engine cannot
+  read them, the conversation stays as it was and a notice in the corner says so. With **Whole
+  conversations** on, such a flip also has to wait: the button is disabled while a selection in the
+  object is waiting to be confirmed or cancelled.
 - Copying and exporting follow the order on screen, and so does an image or PDF export, which starts
   from the top as the object does.
 - **Show message order button** under **Behaviour** takes it out of the bar.

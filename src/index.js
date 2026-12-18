@@ -448,14 +448,18 @@ export default function supernova(galaxy) {
             /**
              * Report whether a flip has to wait for the reader to confirm or cancel a selection.
              *
-             * While a selection is open the layouts are held still, but the engine's cube is not: rows
-             * read now would be looked for where the old row count says they are, in a cube that may
-             * hold far fewer, and an empty answer would take the conversation off the screen.
+             * Only with whole conversations. The engine leaves the object's own cube as it was while
+             * its selection is open, so its rows are where they were. The widened cube follows the
+             * selection at once, while the layout held for it does not: rows read now would be looked
+             * for where the old row count says they are, in a cube that may hold far fewer, and an
+             * empty answer would take the conversation off the screen. Measured in Sense 2026-12-18.
              *
-             * @returns {boolean} True when a flip would read rows while a selection is open.
+             * @returns {boolean} True when a flip would read the widened cube's rows while a selection
+             *     is open.
              */
             const flipMustWait = () =>
                 flipReadsRows &&
+                Boolean(wholeRef.current.object && wholeRef.current.layout) &&
                 Boolean(
                     selections?.isActive?.() || liveLayout?.qSelectionInfo?.qInSelections === true
                 );
