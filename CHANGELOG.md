@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.1.0](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.0.1...chatbox-qs-v1.1.0) (2026-12-18)
+
+
+### Features
+
+* flip the message order from the bar ([d625a4e](https://github.com/ptarmiganlabs/chatbox.qs/commit/d625a4e58ffa59a51659ec48b0c63e006f0410b2))
+* larger toolbar buttons with tooltips, and paging from the lane headers ([da71874](https://github.com/ptarmiganlabs/chatbox.qs/commit/da71874ce49ff9ea42dae84cbe64eb10b8bdb9d8))
+
+
+### Bug Fixes
+
+* a flip waits for an open selection only with whole conversations ([73f8386](https://github.com/ptarmiganlabs/chatbox.qs/commit/73f838661bb628f63e9ce0d91376bb2e451b616d))
+* paging from a lane header no longer moves where a search starts ([e65c356](https://github.com/ptarmiganlabs/chatbox.qs/commit/e65c35612ab03360e7e0c1ad6d4c4beaa16566c6))
+* reloading a sheet with whole conversations no longer shows an error dialog ([ab394d2](https://github.com/ptarmiganlabs/chatbox.qs/commit/ab394d27ae8b8cddece4d46ff209ab2cde2bf106))
+* the message order button keeps focus and never loses the conversation ([7f9c976](https://github.com/ptarmiganlabs/chatbox.qs/commit/7f9c976bf1e5fb89127b8f48af980b2dde540959))
+
+
+### Miscellaneous
+
+* hold the secret scan in place ([3998b4a](https://github.com/ptarmiganlabs/chatbox.qs/commit/3998b4aa65541e608b25491baeeccea69333d3fa))
+* scan staged changes with gitleaks git, and fetch no package from the hook ([5ce32fb](https://github.com/ptarmiganlabs/chatbox.qs/commit/5ce32fb0924b3e4f10904b9eb8a5e2e3a57a332b))
+
 ## [1.0.1](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.0.0...chatbox-qs-v1.0.1) (2026-11-25)
 
 
