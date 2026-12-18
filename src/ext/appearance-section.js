@@ -36,9 +36,11 @@ export function appearanceSection() {
                 label: 'Own participant',
                 description:
                     'Shown on the right in every conversation they are part of, however many ' +
-                    'people are in it. Accepts a literal name or an expression such as =OSUser(). ' +
-                    'Left blank, in a two-person conversation the person with the most different ' +
-                    'people to talk to goes right; where that is level, whoever wrote last.',
+                    'people are in it. Write the name as the messages have it, or an expression ' +
+                    'that gives it. =OSUser() alone gives a directory and a user id, so look the ' +
+                    'name up from that. Left blank, or with a name nobody has, in a two-person ' +
+                    'conversation the person with the most different people to talk to goes right; ' +
+                    'where that is level, whoever wrote last.',
                 expression: 'optional',
                 defaultValue: '',
                 /**
