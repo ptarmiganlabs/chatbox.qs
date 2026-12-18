@@ -1,3 +1,13 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#39, into the site's preview branch. Goran approved the pages
+on the preview on 2026-12-18.
+Pages: Troubleshooting in the v0.6, v1.0 and v1.1 lines, a new section 'Qlik Sense says "Invalid
+parameters" when the sheet is reloaded'.
+Differences from the draft: the older lines have it too, since their readers are the ones who see the
+dialog; they are told that 1.1.0 fixes it. The pages do not say when the dialog appeared, nor that other
+errors still show in the object's corner, which the whole conversations page already says.
+-->
+
 # Reloading a sheet with whole conversations no longer shows an error
 
 _Requires Chatbox.qs 1.1.0 or later._

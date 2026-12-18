@@ -1,3 +1,14 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#38, into the site's preview branch. Goran approved the pages
+on the preview on 2026-12-18. The v1.1 line only.
+Pages: Usage, a new section "Message order" and the list of what the bar holds; Reference, the Show
+message order button row and two messages; The data model, under "Maximum messages"; Copying and
+exporting, under "Image and PDF exports".
+Differences from the draft: no version gate, because 1.1.0 is the first release of the v1.1 line. The
+site said that an export keeps the reader's scroll position. It starts at the top: corrected in #38 for
+v1.1, and in #41 for v0.6 and v1.0.
+-->
+
 # Flipping the message order from the bar
 
 _Requires Chatbox.qs 1.1.0 or later._

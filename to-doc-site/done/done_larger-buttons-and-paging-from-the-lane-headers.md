@@ -1,3 +1,14 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#40, into the site's preview branch. Goran approved the pages
+on the preview on 2026-12-18. The v1.1 line only.
+Pages: Conversations side by side, "Reaching the conversations that do not fit" and "Which conversations
+get a lane"; Usage, the bar; Searching and stepping; Highlighting keywords; Reference; Copying and
+exporting. Every v1.1 screenshot that showed the old bar was retaken under a new file name, also on
+Overview and Whole conversations.
+Differences from the draft: no version gate, and no comparison with the old buttons or their old names,
+because the v1.1 line describes 1.1 as it is.
+-->
+
 # Larger buttons in the bar, and paging from the lane headers
 
 _Requires Chatbox.qs 1.1.0 or later._
