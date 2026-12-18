@@ -68,12 +68,40 @@ describe('highlights in the stylesheet', () => {
 
     it('keeps the lane headers and the caption above the lanes from being squeezed too', () => {
         expect(declarationsOf('.laneHeader')).toMatch(/flex:\s*none/);
+        expect(declarationsOf('.laneHead')).toMatch(/flex:\s*none/);
         expect(declarationsOf('.laneCaption')).toMatch(/flex:\s*none/);
     });
 
     it('uses no color-mix(), which the browser that renders exports may not know', () => {
         // Comments may name it; rules may not.
         expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/color-mix\(/);
+    });
+});
+
+describe('the buttons in the bar and the lane headers', () => {
+    it('are large enough to find and to hit', () => {
+        // They were 14.8 by 14.1 px, and readers neither found them nor hit them.
+        const px = (rule, property) =>
+            Number(new RegExp(`(?:^|[;\\s])${property}:\\s*(\\d+)px`).exec(rule)?.[1]);
+        const step = declarationsOf('.step');
+        expect(px(step, 'width')).toBeGreaterThanOrEqual(24);
+        expect(px(step, 'height')).toBeGreaterThanOrEqual(22);
+        expect(px(declarationsOf('.lanePage'), 'min-width')).toBeGreaterThanOrEqual(24);
+    });
+
+    it('stay inside a narrow object, the groups shrinking before a button is cut off', () => {
+        expect(declarationsOf('.actions')).toMatch(/min-width:\s*0/);
+        expect(declarationsOf('.group')).toMatch(/max-width:\s*100%/);
+        // With a counter of five digits, a box of 70 px pushed the next-match button past the edge.
+        const least = /min-width:\s*(\d+)px/.exec(declarationsOf('.search'))?.[1];
+        expect(Number(least)).toBeLessThanOrEqual(40);
+    });
+
+    it('show focus on the filled button in a colour that is not its own', () => {
+        // The theme's focus colour is a blue of 1.2 to 1 against the fill.
+        expect(declarationsOf('.lanePage:focus-visible')).toMatch(/outline:[^;]*#ffffff/);
+        const disabled = declarationsOf(".lanePage[aria-disabled='true']:focus-visible");
+        expect(disabled).toMatch(/outline-color:\s*var\(--cqs-focus/);
     });
 });
 

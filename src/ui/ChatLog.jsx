@@ -1065,7 +1065,14 @@ export function ChatLog({
                         renderAll={renderAll}
                         live={live}
                         busy={Boolean(reloading)}
-                        caption={laneCaption(board, conversation.meta)}
+                        // The bar's "1–4 of 12" already says how many are shown: the line goes to
+                        // the messages, unless it has more to say or there is no bar to say it.
+                        caption={
+                            laneSteps && !conversation.meta?.truncated
+                                ? null
+                                : laneCaption(board, conversation.meta)
+                        }
+                        paging={laneSteps ? { ...laneSteps, tabbable } : null}
                         picking={live && lanePicking ? { ...lanePicking, tabbable } : null}
                         onKeyDown={handleKeyDown}
                         onRange={handleRange}

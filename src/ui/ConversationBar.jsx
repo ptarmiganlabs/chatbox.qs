@@ -5,7 +5,7 @@
  * and the view. The tint behind a group, rather than a border on each control, is what says where one
  * group ends and the next begins, and it is the only thing that reads on a light and a dark theme
  * without a second rule. A reader who mistakes one group for another has been failed by the toolbar,
- * not by their attention: the find box steps with ▲▼ and the keywords with ◂▸.
+ * not by their attention: the find box steps up and down, and the keywords left and right.
  *
  * It takes no room of its own when it has nothing to say. The legend lists the categories with their
  * counts, and scrolls when it is taller than a few lines rather than squeezing the conversation.
@@ -17,7 +17,7 @@ import { categoryClickHint } from '../highlight/click-selection';
 import { entrySummary } from '../highlight/legend';
 import { fontSizeLabel } from '../highlight/settings';
 import { formatCount } from '../util/format';
-import { ICONS, ToolButton } from './controls';
+import { ICONS, ToolButton, tooltip } from './controls';
 import styles from './chat.module.css';
 
 /**
@@ -88,8 +88,9 @@ function entryKey(entry) {
  *
  * @param {object} props - Component props.
  * @param {string} props.noun - What is stepped through, for the buttons' names.
- * @param {string} props.back - The glyph for the previous one.
- * @param {string} props.forward - The glyph for the next one.
+ * @param {string} props.what - The same in a reader's words, for the buttons' tooltips.
+ * @param {string[]} props.back - The icon for the previous one, from `ICONS`.
+ * @param {string[]} props.forward - The icon for the next one, from `ICONS`.
  * @param {boolean} props.canStep - Whether there is anything to step to.
  * @param {boolean} props.tabbable - Whether the buttons take the object's tab stop.
  * @param {?string} [props.backKeys] - The keys for the previous one.
@@ -99,6 +100,7 @@ function entryKey(entry) {
  */
 function Steps({
     noun,
+    what,
     back,
     forward,
     canStep,
@@ -107,12 +109,14 @@ function Steps({
     forwardKeys = undefined,
     onStep,
 }) {
+    const nothing = `There is no ${what} to go to`;
     return (
         <>
             <ToolButton
                 className={styles.step}
                 label={`Previous ${noun}`}
-                text={back}
+                hint={canStep ? `Goes back to the ${what} before this one` : nothing}
+                paths={back}
                 disabled={!canStep}
                 tabbable={tabbable}
                 keyShortcuts={backKeys}
@@ -121,7 +125,8 @@ function Steps({
             <ToolButton
                 className={styles.step}
                 label={`Next ${noun}`}
-                text={forward}
+                hint={canStep ? `Goes on to the ${what} after this one` : nothing}
+                paths={forward}
                 disabled={!canStep}
                 tabbable={tabbable}
                 keyShortcuts={forwardKeys}
@@ -129,6 +134,47 @@ function Steps({
             />
         </>
     );
+}
+
+/** What the search box does and the keys it answers to. */
+const SEARCH_TOOLTIP = tooltip(
+    'Search messages',
+    'Finds text in the messages shown, and selects nothing.\nEnter: next match. Shift+Enter: previous match. Escape: clear.',
+    'Ctrl+F'
+);
+
+/** What the conversation counter counts, and how to choose for oneself. */
+const LANES_TOOLTIP =
+    'Which conversations are shown, and how many there are. The most recently active come first.\nSelect conversations to choose which are shown.';
+
+/** What the text size control does. */
+const TEXT_SIZE_TOOLTIP = tooltip(
+    'Text size',
+    'How large the messages are drawn. Only for you: nothing is saved.\nFollow density picks a size to suit the space.'
+);
+
+/**
+ * Say what a click on the whole-conversations toggle does now.
+ *
+ * @param {{on: boolean}} whole - The toggle.
+ * @returns {string} The tooltip's second line.
+ */
+function wholeHint({ on }) {
+    return on
+        ? 'On: messages outside the selection are shown too, dimmed. Click to show only the ones matching it.'
+        : 'Shows the rest of each conversation around the messages matching the selection, dimmed.';
+}
+
+/**
+ * Say what a click on the message order button does now.
+ *
+ * @param {{order: string}} order - The button's state.
+ * @returns {string} The tooltip's second line.
+ */
+function orderHint({ order }) {
+    return order === ORDERS.NEWEST
+        ? 'On: the newest message is at the top. Click to put the oldest there.'
+        : 'Puts the newest message at the top. Now the oldest is.';
 }
 
 /**
@@ -189,6 +235,7 @@ export function ConversationBar({
                                         type="search"
                                         className={styles.search}
                                         placeholder="Search messages"
+                                        title={SEARCH_TOOLTIP}
                                         aria-label="Search messages"
                                         autoComplete="off"
                                         spellCheck={false}
@@ -197,13 +244,18 @@ export function ConversationBar({
                                         onChange={(event) => find.onChange(event.target.value)}
                                         onKeyDown={find.onKeyDown}
                                     />
-                                    <span className={styles.counter} role="status">
+                                    <span
+                                        className={styles.counter}
+                                        role="status"
+                                        title="How many places the search text was found, and which one you are at"
+                                    >
                                         {find.counter}
                                     </span>
                                     <Steps
                                         noun="match"
-                                        back="▲"
-                                        forward="▼"
+                                        what="search match"
+                                        back={ICONS.up}
+                                        forward={ICONS.down}
                                         canStep={find.canStep}
                                         tabbable={find.tabbable}
                                         backKeys="Shift+F3"
@@ -217,6 +269,7 @@ export function ConversationBar({
                                     className={`${styles.group} ${styles.keywordSteps}`}
                                     role="group"
                                     aria-label="Keywords"
+                                    title="How many highlighted keywords there are, and which one you are at"
                                 >
                                     <span
                                         className={styles.keywordSwatch}
@@ -228,8 +281,9 @@ export function ConversationBar({
                                     </span>
                                     <Steps
                                         noun="keyword"
-                                        back="◂"
-                                        forward="▸"
+                                        what="highlighted keyword"
+                                        back={ICONS.left}
+                                        forward={ICONS.right}
                                         canStep={keywords.canStep}
                                         tabbable={keywords.tabbable}
                                         backKeys="Alt+Up"
@@ -243,11 +297,17 @@ export function ConversationBar({
                                     className={`${styles.group} ${styles.laneSteps}`}
                                     role="group"
                                     aria-label="Conversations shown"
+                                    title={LANES_TOOLTIP}
                                 >
                                     <ToolButton
                                         className={styles.step}
-                                        label="Earlier conversations"
-                                        text="◂"
+                                        label="Previous conversations"
+                                        hint={
+                                            lanes.canPrevious
+                                                ? 'Shows the ones with more recent activity'
+                                                : 'The most recently active are already shown'
+                                        }
+                                        paths={ICONS.left}
                                         disabled={!lanes.canPrevious}
                                         tabbable={lanes.tabbable}
                                         onClick={() => lanes.onStep(-1)}
@@ -257,8 +317,13 @@ export function ConversationBar({
                                     </span>
                                     <ToolButton
                                         className={styles.step}
-                                        label="Later conversations"
-                                        text="▸"
+                                        label="Next conversations"
+                                        hint={
+                                            lanes.canNext
+                                                ? 'Shows the ones with less recent activity'
+                                                : 'The least recently active are already shown'
+                                        }
+                                        paths={ICONS.right}
                                         disabled={!lanes.canNext}
                                         tabbable={lanes.tabbable}
                                         onClick={() => lanes.onStep(1)}
@@ -275,6 +340,7 @@ export function ConversationBar({
                                                     ? view.whole.reason
                                                     : 'Show whole conversations'
                                             }
+                                            hint={view.whole.disabled ? '' : wholeHint(view.whole)}
                                             paths={ICONS.whole}
                                             pressed={view.whole.on}
                                             disabled={view.whole.disabled}
@@ -290,6 +356,7 @@ export function ConversationBar({
                                                     ? view.order.reason
                                                     : 'Show newest first'
                                             }
+                                            hint={view.order.disabled ? '' : orderHint(view.order)}
                                             paths={ICONS.newestFirst}
                                             pressed={view.order.order === ORDERS.NEWEST}
                                             disabled={view.order.disabled}
@@ -300,7 +367,7 @@ export function ConversationBar({
                                     {view.showSize === false ? null : (
                                         <select
                                             className={styles.fontSize}
-                                            title="Text size"
+                                            title={TEXT_SIZE_TOOLTIP}
                                             aria-label="Text size"
                                             value={String(view.fontSize)}
                                             tabIndex={view.tabbable ? 0 : -1}
