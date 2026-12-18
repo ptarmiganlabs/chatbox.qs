@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog from '../../src/ui/ChatLog';
 import { AUTO_FONT_SIZE } from '../../src/highlight/settings';
@@ -346,6 +346,40 @@ describe('ChatLog message order button', () => {
         // now at the far end.
         rerender(log('newest', 18));
         expect(list()).not.toBe(first);
+    });
+
+    /** Two messages in an order, as the object hands them over: a flip reverses the messages. */
+    const ordered = (order) => (
+        <Viewport>
+            <ChatLog
+                conversation={{
+                    ...conversation,
+                    messages: order === 'newest' ? [...MESSAGES].reverse() : MESSAGES,
+                }}
+                settings={{ dateSeparators: false, order }}
+                rect={{ width: 900, height: 600 }}
+                keyboard={keyboard}
+                orderControl={orderControl(order)}
+            />
+        </Viewport>
+    );
+    const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(() => done())));
+    const rows = () => [...document.querySelectorAll('[data-message-index]')];
+
+    it('leaves focus on the button, and the tab stop on the first message, after a flip', async () => {
+        const { rerender } = render(ordered('oldest'));
+        // The reader moves to the first message, then goes to the button.
+        fireEvent.keyDown(screen.getByRole('list', { name: /^Conversation,/ }), { key: 'Home' });
+        await nextFrame();
+        expect(document.activeElement).toBe(rows()[0]);
+        const button = screen.getByRole('button', { name: 'Show newest first' });
+        button.focus();
+
+        rerender(ordered('newest'));
+        await nextFrame();
+        expect(document.activeElement).toBe(button);
+        expect(rows().map((row) => row.tabIndex)).toEqual([0, -1]);
+        expect(rows()[0]).toHaveTextContent('reload again');
     });
 
     it('leaves the button out when it is switched off, and out of a snapshot', () => {

@@ -85,6 +85,9 @@ import { EXPORT_DEFAULTS } from './ui/ExportDialog';
 /** How long a notice stays in the corner, in milliseconds. */
 const NOTICE_MS = 5000;
 
+/** Why the message order button waits while a selection is open. */
+const ORDER_WAITS_TEXT = 'Message order: confirm or cancel the selection first';
+
 /**
  * The supernova.
  *
@@ -404,6 +407,9 @@ export default function supernova(galaxy) {
             // the whole cancellation mechanism: a superseded run is detected
             // between pages and its rows are discarded rather than appended.
             const runIdRef = useRef(0);
+            // The rows last read, with the object layout they were read for: what a flip of the order
+            // that fails falls back on, without asking an engine that has just refused.
+            const heldPageRef = useRef(null);
             // Sorts the messages by their timestamp for this session, where nobody saves it.
             const timeOrderRef = useRef(null);
             if (!timeOrderRef.current) timeOrderRef.current = createTimeOrder();
@@ -431,13 +437,28 @@ export default function supernova(galaxy) {
             }, [storedSettings.order]);
             // Which rows the order reads. Only past Maximum messages does a flip need other rows from the
             // engine; within it, the rows already read are shown the other way round.
-            const rowWindow = rowWindowFor(
-                settings,
-                (wholeRef.current.object && wholeRef.current.layout
+            const rowCount = (
+                wholeRef.current.object && wholeRef.current.layout
                     ? wholeRef.current.layout
                     : staleLayout
-                )?.qHyperCube?.qSize?.qcy
-            );
+            )?.qHyperCube?.qSize?.qcy;
+            const rowWindow = rowWindowFor(settings, rowCount);
+            const flipReadsRows =
+                rowWindowFor(withOrder(settings, flipOrder(order)), rowCount) !== rowWindow;
+            /**
+             * Report whether a flip has to wait for the reader to confirm or cancel a selection.
+             *
+             * While a selection is open the layouts are held still, but the engine's cube is not: rows
+             * read now would be looked for where the old row count says they are, in a cube that may
+             * hold far fewer, and an empty answer would take the conversation off the screen.
+             *
+             * @returns {boolean} True when a flip would read rows while a selection is open.
+             */
+            const flipMustWait = () =>
+                flipReadsRows &&
+                Boolean(
+                    selections?.isActive?.() || liveLayout?.qSelectionInfo?.qInSelections === true
+                );
             // The message order button in the bar. Never in an export, which is drawn in the order the
             // reader had when it was taken.
             const orderControl =
@@ -445,13 +466,25 @@ export default function supernova(galaxy) {
                     ? null
                     : {
                           order,
+                          disabled: flipMustWait(),
+                          reason: ORDER_WAITS_TEXT,
                           /**
                            * Flip the order for this reader, for as long as the object is open.
                            *
                            * @returns {void}
                            */
-                          onToggle: () =>
-                              setOrderPicked(pickOrder(storedSettings.order, flipOrder(order))),
+                          onToggle: () => {
+                              // Asked again at the click: a selection can open without a render.
+                              if (flipMustWait()) {
+                                  setNotice({
+                                      level: 'warning',
+                                      text: ORDER_WAITS_TEXT,
+                                      id: ++noticeIdRef.current,
+                                  });
+                                  return;
+                              }
+                              setOrderPicked(pickOrder(storedSettings.order, flipOrder(order)));
+                          },
                       };
 
             // Reconcile the panel's metadata expressions into the cube. The panel
@@ -493,6 +526,14 @@ export default function supernova(galaxy) {
                 const readModel = wide?.model ?? model;
                 const readLayout = wide?.layout ?? staleLayout;
                 setProgress(null);
+                // The rows last read, where they came from these same layouts: only the order has been
+                // flipped since.
+                const held =
+                    heldPageRef.current?.layout === staleLayout &&
+                    heldPageRef.current.page.derivedFrom === readLayout
+                        ? heldPageRef.current.page
+                        : null;
+                if (held?.rowWindow === rowWindow) return held;
                 // The messages are shown in the cube's order, so sort the cube by the timestamp
                 // before any row is read (src/qix/time-order.js). A patch changes the layout, and
                 // the run that brings reads the rows: this layout is still sorted the old way.
@@ -505,32 +546,52 @@ export default function supernova(galaxy) {
                 if (resorted || runIdRef.current !== runId) return null;
                 // Up to Maximum messages: the newest rows for Newest first and lanes, past
                 // any phantom rows at the end of the cube.
-                const result = await readConversationRows({
-                    model: readModel,
-                    layout: readLayout,
-                    settings,
-                    /**
-                     * Report whether this run has been superseded.
-                     *
-                     * @returns {boolean} True when a newer run has started.
-                     */
-                    isStale: () => runIdRef.current !== runId,
-                    /**
-                     * Surface paging progress to the loading state.
-                     *
-                     * @param {number} loaded - Rows loaded so far.
-                     * @param {number} total - Rows expected.
-                     * @returns {void}
-                     */
-                    onProgress: (loaded, total) => setProgress({ loaded, total }),
-                });
+                let result;
+                try {
+                    result = await readConversationRows({
+                        model: readModel,
+                        layout: readLayout,
+                        settings,
+                        /**
+                         * Report whether this run has been superseded.
+                         *
+                         * @returns {boolean} True when a newer run has started.
+                         */
+                        isStale: () => runIdRef.current !== runId,
+                        /**
+                         * Surface paging progress to the loading state.
+                         *
+                         * @param {number} loaded - Rows loaded so far.
+                         * @param {number} total - Rows expected.
+                         * @returns {void}
+                         */
+                        onProgress: (loaded, total) => setProgress({ loaded, total }),
+                    });
+                } catch (error) {
+                    // A flip that could not read its rows is taken back, and says so: the conversation
+                    // it was asked over is still here, and an error in its place would take the button
+                    // away too, with nothing left to flip back or try again with.
+                    if (!held || runIdRef.current !== runId) throw error;
+                    logger.warn('could not read the rows of the other message order:', error);
+                    setOrderPicked(pickOrder(storedSettings.order, flipOrder(order)));
+                    setNotice({
+                        level: 'error',
+                        text: 'Message order: the engine could not read the other end of the conversation',
+                        id: ++noticeIdRef.current,
+                    });
+                    return held;
+                }
                 // Tag the result with the layout it was fetched for. usePromise
                 // keeps the PREVIOUS resolved value while a new promise is in
                 // flight, so without this the old rows are normalized against
                 // the new layout's column map — silently mismatched columns. The rows read are tagged
                 // too: a flip of the order that reads the other end of the cube must not show the old
                 // end's rows the other way round while the new ones are on their way.
-                return { ...result, derivedFrom: readLayout, rowWindow };
+                const read = { ...result, derivedFrom: readLayout, rowWindow };
+                if (runIdRef.current === runId) {
+                    heldPageRef.current = { layout: staleLayout, page: read };
+                }
+                return read;
             }, [staleLayout, model, settings.maxMessages, rowWindow, widenedVersion]);
 
             // The highlight values load beside the rows, in usePromise for the same reason: nebula

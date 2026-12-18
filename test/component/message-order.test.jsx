@@ -92,7 +92,7 @@ async function mount(layout) {
         },
         theme: { name: () => 'test', getStyle: () => undefined, getColorPickerColor: () => '#000' },
         rect: { width: 900, height: 600 },
-        selections: { isActive: () => false },
+        selections: { isActive: () => host.current.selecting === true },
         interactions: { active: true, select: true },
         keyboard: { enabled: true, active: true },
         takeSnapshot: null,
@@ -171,6 +171,53 @@ describe('the message order, through the object', () => {
         await act(flushPromises);
         expect(shown(element)).toEqual(['6', '5']);
         expect(element).toHaveTextContent('Showing the newest 2 of 6 messages.');
+    });
+
+    it('keeps the conversation and the button when the other end cannot be read, and can try again', async () => {
+        const { element, model } = await mount(layoutWith({ maxMessages: 2 }, 2));
+        model.getHyperCubeData.mockRejectedValue(new Error('refused'));
+        await press(element);
+        expect(element).not.toHaveTextContent('Could not load the conversation');
+        expect(shown(element)).toEqual(['1', '2']);
+        expect(button(element)).toHaveAttribute('aria-pressed', 'false');
+        expect(element).toHaveTextContent('the engine could not read the other end');
+
+        model.getHyperCubeData.mockImplementation(async (_path, [area]) => [
+            { qArea: area, qMatrix: ROWS.slice(area.qTop, area.qTop + area.qHeight) },
+        ]);
+        await press(element);
+        expect(shown(element)).toEqual(['6', '5']);
+    });
+
+    it('reads no other rows while a selection is open, when the cube is not the size it was', async () => {
+        const layout = layoutWith({ maxMessages: 2 }, 2);
+        const { element, model, relayout } = await mount(layout);
+        // The selection opens between two renders: the click itself is turned down, and says why.
+        host.current.selecting = true;
+        await press(element);
+        expect(model.getHyperCubeData).not.toHaveBeenCalled();
+        expect(shown(element)).toEqual(['1', '2']);
+        expect(element).toHaveTextContent('confirm or cancel the selection first');
+        // And from the next render on the button itself says so.
+        await relayout({ ...layout });
+        expect(
+            within(element).getByRole('button', {
+                name: 'Message order: confirm or cancel the selection first',
+            })
+        ).toBeDisabled();
+
+        host.current.selecting = false;
+        await relayout({ ...layout });
+        await press(element);
+        expect(shown(element)).toEqual(['6', '5']);
+    });
+
+    it('flips at once while a selection is open when every row is already read', async () => {
+        const { element, relayout } = await mount(layoutWith());
+        host.current.selecting = true;
+        await relayout(layoutWith());
+        await press(element);
+        expect(shown(element)).toEqual(NEWEST_FIRST);
     });
 
     it("gives the reader's pick up for good when the setting changes, even if it changes back", async () => {

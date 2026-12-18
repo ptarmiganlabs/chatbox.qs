@@ -33,6 +33,12 @@ can flip it without opening the property panel:
   from **Showing the oldest 5000 of 9000 messages. Filter to see the rest.** to **Showing the newest
   5000 of 9000 messages. Filter to see the rest.** The conversation on screen stays up, marked as
   reloading, until those rows arrive.
+- **Such a flip waits for an open selection.** While a selection in the object is waiting to be
+  confirmed or cancelled, the button is disabled and its tooltip says **Message order: confirm or
+  cancel the selection first**. Within Maximum messages it works all the time.
+- **If the engine cannot read those rows**, the conversation stays in the order it had, and the corner
+  says **Message order: the engine could not read the other end of the conversation**. Press the button
+  to try again.
 - **Conversations side by side** still read the newest rows in either order, and still put the
   conversation with the latest activity on the left. The button flips the order of the messages within
   the lanes.

@@ -285,9 +285,14 @@ export function ConversationBar({
                                     {view.order ? (
                                         <ToolButton
                                             className={styles.toggle}
-                                            label="Show newest first"
+                                            label={
+                                                view.order.disabled
+                                                    ? view.order.reason
+                                                    : 'Show newest first'
+                                            }
                                             paths={ICONS.newestFirst}
                                             pressed={view.order.order === ORDERS.NEWEST}
+                                            disabled={view.order.disabled}
                                             tabbable={view.tabbable}
                                             onClick={view.order.onToggle}
                                         />

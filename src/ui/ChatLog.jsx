@@ -239,7 +239,20 @@ export function ChatLog({
     // Focus is held by the message, not only its index: a selection or lanes that
     // change move a message to another index (see resolveFocusIndex).
     const [focus, setFocus] = useState(NO_FOCUS);
-    const focusIndex = resolveFocusIndex(focus, messages);
+    // A flip starts the list again at its top, at the first message in the new order. Kept where it
+    // was, the reader would stay at the message they were reading, now at the far end: a reader at the
+    // top of Oldest first who asks for Newest first would be shown the oldest messages, at the bottom.
+    const orderKey = readOrder(settings.order);
+    // So the tab stop starts again there too. Left on the message that had it, it would sit at the far
+    // end, where the new list has not drawn it and nothing could be tabbed to; or, where it is drawn,
+    // take focus from the button that was just pressed.
+    const [focusOrder, setFocusOrder] = useState(orderKey);
+    const flipped = focusOrder !== orderKey;
+    if (flipped) {
+        setFocusOrder(orderKey);
+        setFocus(NO_FOCUS);
+    }
+    const focusIndex = flipped ? -1 : resolveFocusIndex(focus, messages);
     const tabbable = canReceiveTabStop(keyboard);
     // Set when a step has already scrolled to the message focus moves to.
     const revealedRef = useRef(false);
@@ -460,10 +473,6 @@ export function ChatLog({
             : null;
     // Never in an export, which is drawn in the order the reader had.
     const orderShown = live ? orderControl : null;
-    // A flip starts the list again at its top, at the first message in the new order. Kept where it
-    // was, the reader would stay at the message they were reading, now at the far end: a reader at the
-    // top of Oldest first who asks for Newest first would be shown the oldest messages, at the bottom.
-    const orderKey = readOrder(settings.order);
     // Never in an export, which draws the object again without a clipboard to copy to.
     const copyShown = live && Boolean(onCopyMessage) && settings.showMessageCopy !== false;
 
