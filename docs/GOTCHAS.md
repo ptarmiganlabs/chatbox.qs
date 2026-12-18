@@ -680,8 +680,19 @@ Worse, a cube whose `qStateName` names a state that does **not** exist is accept
 guessing wrong in the other direction is silent too: no exception, just a cube read in a state nobody
 made.
 
-**Rule:** ask once per browsing context, remembered outside any component, and read the refusal by
-code 8 together with a parameter naming the state. Made and emptied are remembered **apart**: a state
+The engine session outlives the **page** as well. Remembering the ask outside any component covered
+the remount and not the reload: the memory went with the page, the state stayed, and loading the same
+sheet again showed the dialog. Measured on 2026-12-18, against states made and removed by hand:
+
+- `GetAppLayout` does not list session states in `qStateNames`, so it cannot tell.
+- The silence about an unknown state is what can. An object with that `qStateName` is evaluated in the
+  default state, and `=StateName()` inside it answers `$`; where the state exists it answers the name.
+  The same holds after a reload, after `RemoveSessionAlternateState`, and for a name that differs only
+  in case. Creating, reading and destroying such an object took about 70 ms on the lab.
+
+**Rule:** look before asking, with a session object that reads `=StateName()` in the state. Ask once
+per browsing context, remembered outside any component, with a second ask joining one still under way,
+and read a refusal by code 8 together with a parameter naming the state. Made and emptied are remembered **apart**: a state
 that was created and could not be emptied must not be created again — that provokes this very
 refusal — but it must be emptied again. A mode that was asked for and did not happen says so in a
 notice, rather than leaving the toggle pressed over a conversation that never widened. What to do
