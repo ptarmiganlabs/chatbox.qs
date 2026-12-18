@@ -140,7 +140,8 @@ With **Layout** set to _Two-sided_, every conversation — a thread, or a From �
 on its own:
 
 - **Own participant** goes right in every conversation they are part of, however many people are in
-  it. An expression such as `=OSUser()` works.
+  it. Write the name as it is in the participant dimension, such as `Anna Berg`, or an expression that
+  gives it. Upper and lower case do not matter.
 - Otherwise, in a two-person conversation the person with **the most different people to talk to** goes right, so an
   agent or an inbox owner stays on one side throughout. On a tie, whoever wrote last goes right — a
   single two-person chat looks exactly as it always has.
@@ -153,6 +154,26 @@ on its own:
 Automatic sides are worked out from the messages currently loaded, so narrowing a selection to one
 conversation can move them. For sides that never move, set Own participant or the Own message
 expression.
+
+### The person who is signed in
+
+`=OSUser()` alone rarely works as Own participant. On client-managed Qlik Sense it gives a text such as
+`UserDirectory=CORP; UserId=anna.berg`, not a name, and when nobody has that name the automatic rules
+decide, without a message. With each person's user id in the data model, here in a field `UserId`
+linked to the participant field `Author`, either of these puts the reader on the right:
+
+- As the **Own message (1/0)** metadata expression, which decides every message and guesses nothing:
+
+    ```text
+    Lower(Only([UserId])) = Lower(SubField(OSUser(), 'UserId=', 2))
+    ```
+
+- As **Own participant**, which looks the name up. Conversations the reader is not part of still follow
+  the automatic rules:
+
+    ```text
+    =Only({1<UserId={"$(=SubField(OSUser(), 'UserId=', 2))"}>} Author)
+    ```
 
 ## Conversations side by side
 
