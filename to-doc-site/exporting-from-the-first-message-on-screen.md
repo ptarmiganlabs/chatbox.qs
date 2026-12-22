@@ -75,5 +75,6 @@ The dialog scrolls when it is taller than the object. Before 1.2.0 its edges cou
 - **Correct a line on that page in the same pass.** Under **What it does not do** it says Qlik Sense's own
   exports "still show the part on screen". They start at the top, as the page's own section on them says.
 - Screenshot to take: the dialog over a conversation scrolled partway, with **All** chosen.
-- The counts, the notes and the files were checked in Chrome with the object running outside Qlik Sense, for
-  one conversation and for several, scrolling together and freely. Not yet with a build installed in Sense.
+- The counts, the notes and the files were checked with a build of this change installed in Qlik Sense
+  (client-managed, May 2026): one conversation and conversations that scroll together, in both orders;
+  conversations that scroll freely; and one of several on its own.
