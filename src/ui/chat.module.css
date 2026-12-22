@@ -1264,7 +1264,10 @@ button.laneHeader:focus-visible {
 }
 
 .exportDialog {
-    width: min(360px, 100%);
+    /* Both limits count the padding, or a dialog that does not fit the object is cut off at its edges
+       instead of scrolling inside them. */
+    box-sizing: border-box;
+    width: min(394px, 100%);
     max-height: 100%;
     overflow: auto;
     margin: 0;

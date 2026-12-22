@@ -78,7 +78,7 @@ import { extensionState } from './util/extension-state';
 import logger, { PACKAGE_VERSION } from './util/logger';
 import { copyConversation } from './export/copy-conversation';
 import { copyMessage } from './export/copy-message';
-import { laneAt } from './export/export-model';
+import { exportCounts, laneAt } from './export/export-model';
 import { runExport } from './export/run-export';
 import { EXPORT_DEFAULTS } from './ui/ExportDialog';
 
@@ -210,8 +210,12 @@ export default function supernova(galaxy) {
             // Monotonic token for highlight loads, like runIdRef for rows.
             const highlightRunRef = useRef(0);
 
-            // The export dialog, while it is open: which lane was right-clicked to open it, and an id that
-            // starts it afresh each time. The choices of the last export are offered again.
+            // The conversation's handle, which says where the reader is when they open the export dialog.
+            const chatRef = useRef(null);
+
+            // The export dialog, while it is open: which lane was right-clicked to open it, where the reader
+            // was, and an id that starts it afresh each time. The choices of the last export are offered
+            // again, except how much to export: that is every message unless the reader asks each time.
             const [exportAsk, setExportAsk] = useState(null);
             const exportIdRef = useRef(0);
             const exportChoiceRef = useRef(EXPORT_DEFAULTS);
@@ -262,7 +266,12 @@ export default function supernova(galaxy) {
                      *
                      * @returns {void}
                      */
-                    select: () => setExportAsk({ id: ++exportIdRef.current, lane }),
+                    select: () =>
+                        setExportAsk({
+                            id: ++exportIdRef.current,
+                            lane,
+                            place: chatRef.current?.readingPlace() ?? null,
+                        }),
                 });
             });
 
@@ -1099,6 +1108,7 @@ export default function supernova(galaxy) {
                       };
 
                 const view = {
+                    ref: chatRef,
                     conversation: shown,
                     board,
                     // The theme as the object draws it, for an export drawn outside the object.
@@ -1113,6 +1123,7 @@ export default function supernova(galaxy) {
                                     }))
                                   : null,
                               lane: exportAsk.lane,
+                              counts: exportCounts({ conversation: shown, board }, exportAsk.place),
                               initial: exportChoiceRef.current,
                               /**
                                * Close the dialog without exporting.
@@ -1133,6 +1144,7 @@ export default function supernova(galaxy) {
                                   const result = await runExport({
                                       view: lastViewRef.current,
                                       choice,
+                                      place: exportAsk.place,
                                       onProgress,
                                   });
                                   setExportAsk(null);

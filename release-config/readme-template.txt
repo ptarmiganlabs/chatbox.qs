@@ -132,8 +132,13 @@ as a zip, and the background can be transparent. The export opens with a title
 naming the conversation, its people, its dates and its size, which can be left
 out for a slide that has its own.
 
-Sense's own "Download as image" and "Download as PDF" still work, and show the
-part on screen: they draw the object once, at one size, on the server.
+Once you have scrolled, the dialog also asks how much to export: all the
+messages, which it offers first every time, or from the first one on screen. An
+export that starts partway says how many messages it left out.
+
+Sense's own "Download as image" and "Download as PDF" still work, and start at
+the top of the conversation wherever you have scrolled to: they draw the object
+once, at one size, on the server.
 
 DOCUMENTATION
 -------------

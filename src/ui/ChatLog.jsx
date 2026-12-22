@@ -9,7 +9,7 @@
  * every selection change, and a polite live region would announce the entire
  * conversation each time.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import styles from './chat.module.css';
 import { buildDayGroups, startsCluster } from '../chat/grouping';
 import DetailReveal, { resolveRevealMode } from './DetailReveal';
@@ -111,6 +111,8 @@ function ReloadingLine({ reloading }) {
  * Render the conversation.
  *
  * @param {object} props - Component props.
+ * @param {object} [props.ref] - Receives the handle: `readingPlace()`, for an export that starts where the
+ *   reader is.
  * @param {object} props.conversation - A normalized Conversation.
  * @param {object} [props.settings] - The `chatbox` property bag.
  * @param {boolean} [props.canSelect] - Whether selections are permitted.
@@ -146,6 +148,7 @@ function ReloadingLine({ reloading }) {
  * @returns {object} The rendered conversation.
  */
 export function ChatLog({
+    ref,
     conversation,
     settings = {},
     canSelect = false,
@@ -219,6 +222,33 @@ export function ChatLog({
 
     // The scrolling list, whose handle scrolls to messages and says where the reader is.
     const bodyRef = useRef(null);
+
+    // What is shown now, for the handle, which is made once.
+    const latest = useRef(null);
+    latest.current = { messages, board };
+
+    useImperativeHandle(
+        ref,
+        () => ({
+            /**
+             * Find where the reader is in every conversation shown.
+             *
+             * @returns {{messages: Array<object>, starts: Array<number>}} The messages shown, and the index
+             *     among them of the first one on screen: one per lane, or a single one without lanes.
+             */
+            readingPlace() {
+                const { messages: shown, board: lanes } = latest.current;
+                const body = bodyRef.current;
+                return {
+                    messages: shown,
+                    starts: lanes
+                        ? lanes.lanes.map((_, lane) => body?.readingIndex(lane) ?? 0)
+                        : [body?.readingIndex() ?? 0],
+                };
+            },
+        }),
+        []
+    );
 
     /**
      * Report where the reader is when the list's first drawn message changes.

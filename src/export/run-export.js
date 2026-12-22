@@ -3,7 +3,7 @@
  *
  * Sense's own image and PDF export draws the object once, at one size, in a browser on the server: a long
  * conversation is cut at the object's frame, and a PDF is one page. So the object makes these files
- * itself, in the reader's browser, from every message it holds:
+ * itself, in the reader's browser, from every message it holds, or every one from the reader's place on:
  *
  * - **PDF**: the export is printed from a hidden frame, and the reader saves it from the print dialog.
  *   The browser paginates, the text stays text, and every script and emoji prints as it reads.
@@ -284,7 +284,9 @@ async function exportPng(job) {
  * @param {object} request - The export.
  * @param {?object} request.view - The props the object last rendered with, with `exportTheme`.
  * @param {object} request.choice - From the dialog: `format` ('pdf', 'png' or 'html'), `lane` (a lane's
- *     index to export it alone, or null for everything shown), `title`, `shape` and `transparent`.
+ *     index to export it alone, or null for everything shown), `range` ('place' to start at the first
+ *     message on screen, else every message), `title`, `shape` and `transparent`.
+ * @param {?object} [request.place] - Where the reader was, from the conversation's `readingPlace()`.
  * @param {function(number, number): void} [request.onProgress] - Told which image is being drawn, of how
  *     many.
  * @param {number} [request.now] - When, in epoch milliseconds.
@@ -294,11 +296,16 @@ async function exportPng(job) {
 export async function runExport({
     view,
     choice,
+    place = null,
     onProgress,
     now = Date.now(),
     doc = globalThis.document,
 }) {
-    const model = buildExportModel(view, { lane: choice?.lane ?? null, now });
+    const model = buildExportModel(view, {
+        lane: choice?.lane ?? null,
+        place: choice?.range === 'place' ? place : null,
+        now,
+    });
     if (!model) return null;
     const theme = view.exportTheme ?? {};
     const chips = readKindChipSettings(view.settings?.kindChips);
