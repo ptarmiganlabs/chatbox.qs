@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
+import { applyCss, objectCss } from '../helpers/stylesheet';
 
 // Virtuoso cannot scroll in jsdom, so its handle is spied on, and the range callback it would call while
 // scrolling is captured for the test to call.
@@ -155,5 +156,143 @@ describe('ConversationList', () => {
         const text = screen.getByRole('list').textContent;
         expect(text).toBe('Monmessage amessage bTuemessage c');
         expect(ref.current.container(0).scroller).toBe(screen.getByRole('list'));
+    });
+});
+
+describe('ConversationList in an export', () => {
+    const list = messages(['a', 'b', 'c', 'd', 'e']);
+    const days = { groupCounts: [2, 3], labels: ['Mon', 'Tue'] };
+
+    /** Draw the list as an export does, and read what is above the start, and from it on. */
+    const draw = (places, props = {}) => {
+        const { container } = renderList({
+            list,
+            renderAll: true,
+            live: false,
+            dayGroups: days,
+            places,
+            ...props,
+        });
+        const text = (part) => container.querySelector(`[class*="${part}"]`)?.textContent ?? null;
+        return {
+            all: screen.getByRole('list').textContent,
+            held: text('listHeld'),
+            above: text('listAbove'),
+            from: text('listFrom'),
+        };
+    };
+    const everything = 'Monmessage amessage bTuemessage cmessage dmessage e';
+
+    it("starts at the reader's message, under the day it belongs to", () => {
+        expect(draw([{ key: 'kd', end: false }])).toMatchObject({
+            held: 'Tue',
+            above: 'Monmessage amessage bTuemessage c',
+            from: 'message dmessage e',
+        });
+    });
+
+    it('starts at a day whose first message it is, with nothing held above it', () => {
+        expect(draw([{ key: 'kc', end: false }])).toMatchObject({
+            held: null,
+            above: 'Monmessage amessage b',
+            from: 'Tuemessage cmessage dmessage e',
+        });
+    });
+
+    it('holds no day that has no name, and none without day headings', () => {
+        const undated = { groupCounts: [2, 3], labels: ['Mon', ''] };
+        expect(draw([{ key: 'kd', end: false }], { dayGroups: undated }).held).toBeNull();
+        document.body.replaceChildren();
+        expect(draw([{ key: 'kd', end: false }], { dayGroups: null })).toMatchObject({
+            held: null,
+            above: 'message amessage bmessage c',
+            from: 'message dmessage e',
+        });
+    });
+
+    it('ends with the last message for a reader at the end', () => {
+        expect(draw([{ key: 'kd', end: true }])).toMatchObject({
+            held: null,
+            above: everything,
+            from: '',
+        });
+    });
+
+    it.each([
+        ['with no place', null],
+        ['at the first message', [{ key: 'ka', end: false }]],
+        ['at a message that is not in the list', [{ key: 'kz', end: true }]],
+    ])('draws the messages from the top %s', (_, places) => {
+        expect(draw(places)).toEqual({ all: everything, held: null, above: null, from: null });
+        // Laid out as before there were places, which the snapshots saved in stories do not have.
+        expect(screen.getByRole('list').className).not.toContain('listPartway');
+    });
+
+    it('starts at the row the message is in, with rows', () => {
+        // Two rows: a, b and c side by side in the first, d and e in the second.
+        const rows = { count: 2, start: Int32Array.of(0, 3, 5), of: Int32Array.of(0, 0, 0, 1, 1) };
+        const renderRow = (row) => <div>{`row ${row}`}</div>;
+        const props = { rows, renderItem: renderRow, dayGroups: null };
+        expect(draw([{ key: 'ke', end: false }], props)).toMatchObject({
+            above: 'row 0',
+            from: 'row 1',
+        });
+        document.body.replaceChildren();
+        expect(draw([{ key: 'kd', end: true }], props)).toMatchObject({
+            above: 'row 0row 1',
+            from: '',
+        });
+    });
+
+    it('gives the messages above only the height that is left, and cuts them at their top', () => {
+        applyCss(objectCss());
+        draw([{ key: 'kd', end: false }]);
+        const drawn = screen.getByRole('list');
+        const styleOf = (part) => getComputedStyle(drawn.querySelector(`[class*="${part}"]`));
+        expect(getComputedStyle(drawn)).toMatchObject({ display: 'grid', alignContent: 'start' });
+        // One column that a wide message cannot stretch, and rows no taller than the messages.
+        expect(getComputedStyle(drawn).getPropertyValue('grid-template')).toBe(
+            'auto auto / minmax(0, 1fr)'
+        );
+        // The copy of the day shares the space above with the messages there, and keeps its own height in it.
+        const cellOf = (part) => styleOf(part).getPropertyValue('grid-area');
+        expect(['listHeld', 'listAbove', 'listFrom'].map(cellOf)).toEqual([
+            '1 / 1',
+            '1 / 1',
+            '2 / 1',
+        ]);
+        expect(styleOf('listHeld').visibility).toBe('hidden');
+        expect(styleOf('listAbove')).toMatchObject({
+            minHeight: '0px',
+            overflow: 'hidden',
+            justifyContent: 'flex-end',
+        });
+        // Their day stays named at the top, as the virtualizer holds it on screen.
+        const [day] = drawn.querySelectorAll('[class*="listAbove"] [class*="separator"]');
+        expect(getComputedStyle(day)).toMatchObject({ position: 'sticky', top: '0px' });
+    });
+});
+
+describe('where the reader is in a ConversationList', () => {
+    /** Lay the list's scroller out, which jsdom does not. */
+    const scrolled = (container, { top, view = 600, content = 2000 }) => {
+        const scroller = container.querySelector('[data-testid="virtuoso-scroller"]');
+        Object.defineProperties(scroller, {
+            scrollTop: { configurable: true, value: top },
+            clientHeight: { configurable: true, value: view },
+            scrollHeight: { configurable: true, value: content },
+        });
+    };
+
+    it.each([
+        ['at the end', { top: 1400 }, true],
+        ['a fraction of a pixel from it, as a zoomed page leaves it', { top: 1398.6 }, true],
+        ['above it', { top: 1390 }, false],
+        ['at the top', { top: 0 }, false],
+        ['at the top of a list that fits', { top: 0, content: 600 }, false],
+    ])('tells whether the reader is at the end: %s', (_, place, end) => {
+        const { container, ref } = renderList({ list: messages(['a', 'b', 'c']) });
+        scrolled(container, place);
+        expect(ref.current.atEnd()).toBe(end);
     });
 });

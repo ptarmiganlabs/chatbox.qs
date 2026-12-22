@@ -69,6 +69,44 @@
     flex: 1 1 68%;
 }
 
+/* An export that starts where the reader was, partway down. The messages from there on (.listFrom) have
+   the height they need, and are cut at the bottom as in any export. The ones above them (.listAbove) get
+   what is left, if anything, and are cut at their top: the end of a conversation fills the picture instead
+   of leaving it half empty. It is laid out rather than scrolled there, so that the start holds at whatever
+   size the picture is drawn, and when that changes (GOTCHAS 63). */
+.listPartway {
+    display: grid;
+    grid-template: auto auto / minmax(0, 1fr);
+    align-content: start;
+}
+
+.listAbove {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.listFrom {
+    grid-area: 2 / 1;
+}
+
+/* The day of the first message in view is named at the top, as the virtualizer holds it on screen. When
+   that message is not the day's first, the heading is one of those above, which may have no height left: a
+   copy that is not drawn keeps enough for it. */
+.listAbove .separator {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.listHeld {
+    grid-area: 1 / 1;
+    visibility: hidden;
+}
+
 /* Roving focus needs a visible ring of its own: the row is reachable by arrow
    key, where the browser's own :focus-visible heuristics do not always fire. */
 .bubbleFocused {

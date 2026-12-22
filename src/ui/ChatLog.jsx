@@ -23,7 +23,7 @@ import {
     nextFocusIndex,
     stepDirection,
 } from './keyboard';
-import { readSnapshot, shouldRenderAll } from './snapshot';
+import { readPlaceSnapshot, readSnapshot, shouldRenderAll } from './snapshot';
 import MessageRow from './render-message';
 import ExportDialog from './ExportDialog';
 import ConversationBar from './ConversationBar';
@@ -112,7 +112,7 @@ function ReloadingLine({ reloading }) {
  *
  * @param {object} props - Component props.
  * @param {object} [props.ref] - Receives the handle: `readingPlace()`, for an export that starts where the
- *   reader is.
+ *   reader is, Sense's own among them.
  * @param {object} props.conversation - A normalized Conversation.
  * @param {object} [props.settings] - The `chatbox` property bag.
  * @param {boolean} [props.canSelect] - Whether selections are permitted.
@@ -173,6 +173,9 @@ export function ChatLog({
 }) {
     // State captured when a snapshot was taken. Null for a normal render.
     const snapshot = readSnapshot(layout);
+    // Where the reader was in each list, for an export to start there. A live conversation opens at its
+    // top, in either order: Oldest first where it starts, not on the newest message as a chat app would.
+    const places = readPlaceSnapshot(layout);
     const renderAll = shouldRenderAll(layout, settings);
     const { messages, diagnostics } = conversation;
 
@@ -233,19 +236,19 @@ export function ChatLog({
             /**
              * Find where the reader is in every conversation shown.
              *
-             * @returns {{messages: Array<object>, order: string, starts: Array<number>}} The messages shown,
-             *     their order, and the index among them of the first one on screen: one per lane, or a single
-             *     one without lanes.
+             * @returns {{messages: Array<object>, order: string, starts: Array<number>, ends: Array<boolean>}}
+             *     The messages shown, their order, the index among them of the first one on screen, and whether
+             *     the reader has scrolled to the end: one of each per lane, or a single one without lanes.
              */
             readingPlace() {
                 const { messages: shown, board: lanes, order } = latest.current;
                 const body = bodyRef.current;
+                const lists = lanes ? lanes.lanes.map((_, lane) => lane) : [0];
                 return {
                     messages: shown,
                     order,
-                    starts: lanes
-                        ? lanes.lanes.map((_, lane) => body?.readingIndex(lane) ?? 0)
-                        : [body?.readingIndex() ?? 0],
+                    starts: lists.map((lane) => body?.readingIndex(lane) ?? 0),
+                    ends: lists.map((lane) => body?.atEnd(lane) ?? false),
                 };
             },
         }),
@@ -1096,6 +1099,7 @@ export function ChatLog({
                         today={today}
                         renderAll={renderAll}
                         live={live}
+                        places={places}
                         busy={Boolean(reloading)}
                         // The bar's "1–4 of 12" already says how many are shown: the line goes to
                         // the messages, unless it has more to say or there is no bar to say it.
@@ -1119,9 +1123,7 @@ export function ChatLog({
                         renderItem={renderRow}
                         renderAll={renderAll}
                         live={live}
-                        // Always at the top, in either order: Oldest first opens where the
-                        // conversation starts, not on the newest message as a chat app would.
-                        initialIndex={snapshot?.firstVisibleIndex ?? 0}
+                        places={places}
                         label={`Conversation, ${messages.length} messages`}
                         busy={Boolean(reloading)}
                         onKeyDown={handleKeyDown}

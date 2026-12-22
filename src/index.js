@@ -47,6 +47,7 @@ import {
     shouldRenderAll,
     writeLaneSnapshot,
     writeOrderSnapshot,
+    writePlaceSnapshot,
     writeRowSnapshot,
     writeSnapshot,
 } from './ui/snapshot';
@@ -152,24 +153,27 @@ export default function supernova(galaxy) {
 
             // Sense does not photograph the live DOM: it captures this layout,
             // re-renders from it in a backend browser and photographs that. So
-            // anything that must survive — scroll position, the open detail —
+            // anything that must survive — where the reader is, the open detail —
             // has to be written into the layout copy here.
             //
             // The rows go too: the export's model has no data calls (GOTCHAS 29). The rows on screen
             // are the ones last normalized while a conversation is shown — widened or not.
-            // The order goes as the reader had it, so the export starts at the end of the conversation
-            // they had at the top.
+            // The order goes as the reader had it, and with it where they are in every list, so the export
+            // starts at the first message they have on screen (GOTCHAS 63).
             onTakeSnapshot(async (snapshotLayout) => {
                 const shown = lastViewRef.current ? conversationCacheRef.current : null;
                 return writeRowSnapshot(
-                    writeLaneSnapshot(
-                        writeOrderSnapshot(
-                            writeSnapshot(snapshotLayout, viewStateRef.current),
-                            lastViewRef.current
-                                ? readOrder(lastViewRef.current.settings?.order)
-                                : null
+                    writePlaceSnapshot(
+                        writeLaneSnapshot(
+                            writeOrderSnapshot(
+                                writeSnapshot(snapshotLayout, viewStateRef.current),
+                                lastViewRef.current
+                                    ? readOrder(lastViewRef.current.settings?.order)
+                                    : null
+                            ),
+                            laneKeys(lastViewRef.current?.board ?? null)
                         ),
-                        laneKeys(lastViewRef.current?.board ?? null)
+                        chatRef.current?.readingPlace() ?? null
                     ),
                     shown && {
                         rows: shown.page.rows,

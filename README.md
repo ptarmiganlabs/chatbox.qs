@@ -214,7 +214,7 @@ Everything else works across the lanes. Two-sided layout sides each lane's conve
 Search and the step keys go through the matches in time order with linked scrolling, and lane by lane
 with free scrolling, where each lane has an overview ruler of its own. **↑** and **↓** move within a lane,
 **←** and **→** to the next one. Automatic details open as an overlay, not a side pane that would squeeze
-every lane. An image or PDF export shows the lanes the reader saw.
+every lane. An image or PDF export shows the lanes the reader saw, from where they were in each.
 
 **Automatic density follows each lane's width, and with lanes that usually means ultra.** A lane is at
 least 220 pixels wide and the object fits as many as it can, so most lanes are 220–320 pixels wide —
@@ -481,8 +481,8 @@ opens at the top, on the first message in that order.
   read them, the conversation stays as it was and a notice in the corner says so. With **Whole
   conversations** on, such a flip also has to wait: the button is disabled while a selection in the
   object is waiting to be confirmed or cancelled.
-- Copying and exporting follow the order on screen, and so does an image or PDF export, which starts
-  from the top as the object does.
+- Copying and exporting follow the order on screen, and so does an image or PDF export, which starts at
+  the first message on screen.
 - **Show message order button** under **Behaviour** takes it out of the bar.
 
 ## Stepping and the overview ruler
@@ -591,8 +591,10 @@ or **The export did not work:** and why.
 
 **Why not Sense's own export?** Qlik Sense's **Download as image** and **Download as PDF** draw the
 object once, at one size, on the server: a long conversation is cut at the object's frame, and the PDF
-is one page. They still work, and start at the top of the conversation, wherever the reader has scrolled
-to. **Export conversation…** makes the whole conversation, in the reader's browser.
+is one page. They still work, and start where the reader is: at the first message on screen, shown whole,
+or at the end for a reader who has scrolled there. With conversations side by side each one starts at its
+own. So do **Download sheet as PDF** and a snapshot for a story; one saved in a story before 1.2.0 keeps
+starting at the top. **Export conversation…** makes the whole conversation, in the reader's browser.
 
 ## Getting started
 

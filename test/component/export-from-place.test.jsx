@@ -5,8 +5,9 @@ import { flushPromises } from '../fakes/engine';
 import { host, mountObject } from '../helpers/object-host';
 
 /**
- * An export that starts where the reader is, through the object itself: the place is read as the dialog
- * opens, the dialog asks about it, and the file holds what was asked for.
+ * An export that starts where the reader is, through the object itself. Its own: the place is read as the
+ * dialog opens, the dialog asks about it, and the file holds what was asked for. And Sense's, which draws the
+ * object again from a snapshot of its layout.
  */
 vi.mock('@nebula.js/stardust', async () => (await import('../helpers/object-host')).nebulaHooks());
 
@@ -275,5 +276,105 @@ describe("an export from the reader's place, through the object", () => {
                 expect((await exportHtml(element)).numbers).toEqual([6, 8]);
             }
         );
+    });
+});
+
+describe("Sense's own export, from the reader's place", () => {
+    /** Scroll every list to its end, as far as jsdom can tell. */
+    const scrollToEnd = (lists) => {
+        for (const list of lists) {
+            Object.defineProperties(list, {
+                scrollTop: { configurable: true, value: 1400 },
+                clientHeight: { configurable: true, value: 600 },
+                scrollHeight: { configurable: true, value: 2000 },
+            });
+        }
+    };
+    const listsOf = (element) => within(element).getAllByRole('list');
+    const numbersIn = (node) =>
+        [...(node?.querySelectorAll('[data-message-index]') ?? [])].map((each) =>
+            Number(each.textContent.match(/message (\d+)/)[1])
+        );
+
+    /** Take a snapshot of the object, draw the object from it as the server does, and read each list. */
+    async function draw(layout) {
+        const copy = await host.current.takeSnapshot(JSON.parse(JSON.stringify(layout)));
+        document.body.replaceChildren();
+        const { element, model } = await mount(JSON.parse(JSON.stringify(copy)));
+        expect(model.getHyperCubeData).not.toHaveBeenCalled();
+        return listsOf(element).map((list) => ({
+            all: numbersIn(list),
+            above: numbersIn(list.querySelector('[class*="listAbove"]')),
+            from: numbersIn(list.querySelector('[class*="listFrom"]')),
+        }));
+    }
+
+    it.each([
+        ['Oldest first', 'oldest', NUMBERS],
+        ['Newest first', 'newest', [...NUMBERS].reverse()],
+    ])('starts at the first message on screen, %s', async (_, order, numbers) => {
+        const layout = layoutWith({ order });
+        await mount(layout);
+        scrollPast(...numbers.slice(0, 5));
+        expect(await draw(layout)).toEqual([
+            { all: numbers, above: numbers.slice(0, 5), from: numbers.slice(5) },
+        ]);
+    });
+
+    it('starts at the top for a reader who has not scrolled', async () => {
+        const layout = layoutWith();
+        await mount(layout);
+        expect(await draw(layout)).toEqual([{ all: NUMBERS, above: [], from: [] }]);
+    });
+
+    it('ends with the last message for a reader at the end', async () => {
+        const layout = layoutWith();
+        const { element } = await mount(layout);
+        scrollPast(1, 2, 3, 4, 5);
+        scrollToEnd(listsOf(element));
+        expect(await draw(layout)).toEqual([{ all: NUMBERS, above: NUMBERS, from: [] }]);
+    });
+
+    it('starts each conversation at its own place when they scroll freely', async () => {
+        const layout = layoutWith({ lanes: { show: true, scroll: 'free' } });
+        const { element } = await mount(layout);
+        // T2 is on the left, with the latest message. T1's reader is at the end.
+        scrollPast(2, 1, 3, 5);
+        scrollToEnd(listsOf(element).slice(1));
+        expect(await draw(layout)).toEqual([
+            { all: [2, 4, 6, 8], above: [2], from: [4, 6, 8] },
+            { all: [1, 3, 5, 7], above: [1, 3, 5, 7], from: [] },
+        ]);
+    });
+
+    it('leaves a conversation at its top when the others have been scrolled', async () => {
+        const layout = layoutWith({ lanes: { show: true, scroll: 'free' } });
+        await mount(layout);
+        scrollPast(1, 3);
+        expect(await draw(layout)).toEqual([
+            { all: [2, 4, 6, 8], above: [], from: [] },
+            { all: [1, 3, 5, 7], above: [1, 3], from: [5, 7] },
+        ]);
+    });
+
+    it('starts linked conversations at the row at the top', async () => {
+        const layout = layoutWith({ lanes: { show: true, scroll: 'linked' } });
+        await mount(layout);
+        // Row by row: 1 and 2 side by side, then 3 and 4, 5 and 6, 7 and 8. The reader still sees 4.
+        scrollPast(1, 2, 3);
+        const [{ above, from }] = await draw(layout);
+        expect([above.toSorted(), from.toSorted()]).toEqual([
+            [1, 2],
+            [3, 4, 5, 6, 7, 8],
+        ]);
+    });
+
+    it('ends with the last row for a reader at the end of linked conversations', async () => {
+        const layout = layoutWith({ lanes: { show: true, scroll: 'linked' } });
+        const { element } = await mount(layout);
+        scrollPast(1, 2, 3, 4);
+        scrollToEnd(listsOf(element));
+        const [{ above, from }] = await draw(layout);
+        expect([above.toSorted(), from]).toEqual([NUMBERS, []]);
     });
 });

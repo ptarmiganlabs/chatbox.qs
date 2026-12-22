@@ -11,12 +11,16 @@
  */
 import { localWallClock } from '../chat/grouping';
 import { ORDERS } from '../chat/order';
+import { bubbleKey } from './reader-place';
 
 /** Where our state lives inside the layout copy. */
 const KEY = 'snapshotData';
 
 /** Where the lanes shown live, beside the view state rather than inside it. */
 const LANES_KEY = 'chatboxLanes';
+
+/** Where the reader's place in each list lives, beside the view state rather than inside it. */
+const PLACE_KEY = 'chatboxPlace';
 
 /** Marks a snapshot whose cube carries the rows shown, and how many phantom rows were left out. */
 const ROWS_KEY = 'chatboxRows';
@@ -84,10 +88,9 @@ export function readSnapshot(layout) {
 /**
  * Write the message order shown into a layout copy, for a snapshot.
  *
- * A reader can flip the order from the bar. An export draws every message from the top, and one tile of
- * it shows only the first of them: drawn in the stored order, it would show the other end of the
- * conversation than the reader had. So the order goes into the copy's settings, where everything that
- * draws the snapshot reads it.
+ * A reader can flip the order from the bar. An export draws one tile of the conversation, from where the
+ * reader was on: drawn in the stored order, it would run the other way from there than the reader had it. So
+ * the order goes into the copy's settings, where everything that draws the snapshot reads it.
  *
  * @param {object} layout - The layout copy handed to onTakeSnapshot.
  * @param {?string} order - 'oldest' or 'newest' as shown; anything else leaves the layout as it is.
@@ -133,6 +136,49 @@ export function readLaneSnapshot(layout) {
     const keys = layout[KEY][LANES_KEY]?.keys;
     const kept = Array.isArray(keys) ? keys.filter((key) => typeof key === 'string') : [];
     return kept.length > 0 ? { keys: kept } : null;
+}
+
+/**
+ * Write where the reader is into a layout copy, for a snapshot.
+ *
+ * An export draws the conversation again and cannot be scrolled, so without this it would always show the
+ * start of it. The message at the top of each list is recorded rather than how far it was scrolled, which
+ * says nothing at another size.
+ *
+ * It is not `firstVisibleIndex`, in the view state, which nothing draws from: stories keep snapshots that
+ * have it and have always been drawn from the top, and it counts the messages drawn out of view above.
+ *
+ * @param {object} layout - The layout copy handed to onTakeSnapshot.
+ * @param {?object} place - Where the reader is, from the conversation's `readingPlace()`: `messages`, and for
+ *     each list shown the index of the first one on screen in `starts` and whether it is scrolled to its end
+ *     in `ends`. Null when no conversation is shown.
+ * @returns {object} The same layout, mutated when there is a place.
+ */
+export function writePlaceSnapshot(layout, place) {
+    if (!layout || typeof layout !== 'object') return layout;
+    const tops = (place?.starts ?? [])
+        .map((start, list) => ({ message: place.messages[start], end: place.ends[list] }))
+        .filter(({ message }) => message)
+        .map(({ message, end }) => ({ key: bubbleKey(message), end }));
+    if (tops.length === 0) return layout;
+    const existing = layout[KEY] && typeof layout[KEY] === 'object' ? layout[KEY] : {};
+    layout[KEY] = { ...existing, [PLACE_KEY]: { tops } };
+    return layout;
+}
+
+/**
+ * Read back where the reader was when a snapshot was taken.
+ *
+ * @param {object} [layout] - The object layout.
+ * @returns {?Array<{key: string, end: boolean}>} For each list shown, the key of the message at its top and
+ *     whether the reader was at its end; null when this is not a snapshot, or one taken before this was
+ *     recorded.
+ */
+export function readPlaceSnapshot(layout) {
+    if (!isSnapshot(layout)) return null;
+    const tops = layout[KEY][PLACE_KEY]?.tops;
+    const kept = Array.isArray(tops) ? tops.filter((top) => typeof top?.key === 'string') : [];
+    return kept.length > 0 ? kept.map(({ key, end }) => ({ key, end: end === true })) : null;
 }
 
 /**

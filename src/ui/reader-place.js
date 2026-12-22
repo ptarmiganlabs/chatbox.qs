@@ -70,6 +70,34 @@ export function messageAtTop(view, list) {
 }
 
 /**
+ * Tell whether the reader has scrolled to the end of a list.
+ *
+ * @param {?HTMLElement} view - The element that scrolls.
+ * @returns {boolean} True at the end; false where nothing has been scrolled, as in a list that fits its view.
+ */
+export function isAtEnd(view) {
+    if (!(view?.scrollTop > 0)) return false;
+    return view.scrollHeight - view.scrollTop - view.clientHeight <= SHOWN_BELOW_TOP_PX;
+}
+
+/**
+ * Find where the reader was in a list, from what a snapshot recorded.
+ *
+ * @param {?Array<{key: string, end: boolean}>} places - The reader's place in each list that was shown, from
+ *     `readPlaceSnapshot`.
+ * @param {Array<object>} messages - The messages of one of those lists.
+ * @returns {{index: number, end: boolean}} The index of the message at the top of the view, and whether the
+ *     reader was at the end of the list; the top of the list when none of the places is in it.
+ */
+export function placeIn(places, messages) {
+    for (const { key, end } of places ?? []) {
+        const index = messages.findIndex((message) => bubbleKey(message) === key);
+        if (index >= 0) return { index, end };
+    }
+    return { index: 0, end: false };
+}
+
+/**
  * Find where to put the reader back once other messages are shown.
  *
  * @param {{messages: Array<object>, index: number}} place - The messages that were shown, and the index
