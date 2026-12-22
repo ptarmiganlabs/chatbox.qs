@@ -188,6 +188,16 @@ describe('ExportDocument', () => {
         expect(sheetWidth({ columns: [{}, {}, {}] })).toBe(3 * LANE_WIDTH - 24);
     });
 
+    it('says in the footer that messages are missing from one that starts partway', () => {
+        const all = view();
+        const { messages } = all.conversation;
+        const model = buildExportModel(all, { place: { messages, starts: [1] } });
+        expect(footerText(model, null, true).left).toBe(model.footer);
+        expect(footerText(model, null, false).left).toBe(
+            `${model.footer} · Not every message is included`
+        );
+    });
+
     it('numbers the footer only when there are several images', () => {
         const model = { footer: 'Exported today', notes: [] };
         expect(footerText(model, null, true)).toEqual({ left: 'Exported today', right: null });

@@ -1,15 +1,19 @@
 /**
- * The export dialog: which conversation, in which format, and how.
+ * The export dialog: which conversation, how much of it, in which format, and how.
  *
  * Opened from the object's context menu, inside the object. With conversations side by side it asks
- * whether to export the one right-clicked or every one shown, preselecting the one right-clicked; then
+ * whether to export the one right-clicked or every one shown, preselecting the one right-clicked. Once the
+ * reader has scrolled it asks whether to export every message or start at the first one on screen; then
  * PDF, PNG or HTML, and for a PNG whether it is cut into 16:9 slides or drawn as one tall image, and
  * whether its background is transparent. The title block is on by default and can be left out, for a
  * slide that has a title of its own.
  *
+ * Every message is what it offers first each time, whatever the last export held: a part of a conversation
+ * is only ever exported by someone who has just asked for it.
+ *
  * Keys pressed in it stay in it: the conversation underneath moves its focus on the arrow keys.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatCount } from '../util/format';
 import styles from './chat.module.css';
 
@@ -44,21 +48,41 @@ export function formatHint(format, shape) {
 }
 
 /**
+ * Add up how many messages an export would hold.
+ *
+ * @param {Array<{all: number, fromPlace: number}>} counts - The counts of the conversations in it.
+ * @returns {{all: number, fromPlace: number}} Every message, and the ones from the reader's place on.
+ */
+function totalOf(counts) {
+    return counts.reduce(
+        (sum, each) => ({
+            all: sum.all + each.all,
+            fromPlace: sum.fromPlace + each.fromPlace,
+        }),
+        { all: 0, fromPlace: 0 }
+    );
+}
+
+/**
  * Render the export dialog.
  *
  * @param {object} props - Component props.
  * @param {?Array<{label: string, count: number}>} [props.lanes] - The conversations shown side by side;
  *     null for one conversation.
  * @param {?number} [props.lane] - The lane right-clicked, or null when the click was not in one.
+ * @param {Array<{all: number, fromPlace: number}>} [props.counts] - How many messages there are, and how many
+ *     from the first one on screen on: an entry per lane, or one for one conversation.
  * @param {object} [props.initial] - The choices to start from: the last export's, or the defaults.
  * @param {Function} props.onCancel - Closes the dialog.
  * @param {function(object, function(number, number): void): Promise<void>} props.onExport - Runs the
- *     export with the choice (`format`, `lane`, `title`, `shape`, `transparent`) and a progress callback.
+ *     export with the choice (`format`, `lane`, `range`, `title`, `shape`, `transparent`) and a progress
+ *     callback.
  * @returns {object} The dialog.
  */
 export function ExportDialog({
     lanes = null,
     lane = null,
+    counts = [],
     initial = EXPORT_DEFAULTS,
     onCancel,
     onExport,
@@ -67,17 +91,33 @@ export function ExportDialog({
     const clicked =
         several && Number.isInteger(lane) && lane >= 0 && lane < lanes.length ? lane : null;
     const [scope, setScope] = useState(clicked !== null ? 'lane' : 'all');
+    const [range, setRange] = useState('all');
     const [format, setFormat] = useState(initial.format ?? EXPORT_DEFAULTS.format);
     const [shape, setShape] = useState(initial.shape ?? EXPORT_DEFAULTS.shape);
     const [transparent, setTransparent] = useState(Boolean(initial.transparent));
     const [title, setTitle] = useState(initial.title !== false);
     const [busy, setBusy] = useState(null);
     const firstRef = useRef(null);
+    // The control in focus, to tell when a render takes it away.
+    const focusedRef = useRef(null);
     const id = useId();
+
+    const one = clicked !== null && scope === 'lane';
+    const total = totalOf(one ? counts.slice(clicked, clicked + 1) : counts);
+    // Asked only where the answers differ. At the top they are the same export; and a lane whose messages all
+    // lie above the row the reader is at, with linked lanes, has none to start from.
+    const partway = total.fromPlace > 0 && total.fromPlace < total.all;
 
     useEffect(() => {
         firstRef.current?.focus({ preventScroll: true });
     }, []);
+
+    // New messages can leave nothing to choose between. A choice that goes while it has focus drops the focus
+    // on the page, where Escape no longer reaches the dialog, so the first choice left takes it.
+    useLayoutEffect(() => {
+        if (focusedRef.current?.isConnected === false)
+            firstRef.current?.focus({ preventScroll: true });
+    });
 
     /**
      * Run the export with what is chosen.
@@ -93,12 +133,21 @@ export function ExportDialog({
         let chosen = null;
         if (several) chosen = scope === 'lane' ? clicked : null;
         else if (Array.isArray(lanes) && lanes.length === 1) chosen = 0;
-        await onExport({ format, lane: chosen, title, shape, transparent }, (index, count) =>
-            setBusy(
-                count > 1
-                    ? `Drawing image ${formatCount(index)} of ${formatCount(count)}…`
-                    : 'Exporting…'
-            )
+        await onExport(
+            {
+                format,
+                lane: chosen,
+                range: partway ? range : 'all',
+                title,
+                shape,
+                transparent,
+            },
+            (index, count) =>
+                setBusy(
+                    count > 1
+                        ? `Drawing image ${formatCount(index)} of ${formatCount(count)}…`
+                        : 'Exporting…'
+                )
         );
     };
 
@@ -145,6 +194,12 @@ export function ExportDialog({
     return (
         <div
             className={styles.exportOverlay}
+            onFocus={(event) => {
+                focusedRef.current = event.target;
+            }}
+            onBlur={() => {
+                focusedRef.current = null;
+            }}
             onKeyDown={onKeyDown}
             onPointerDown={(event) => {
                 event.stopPropagation();
@@ -187,6 +242,26 @@ export function ExportDialog({
                         )}
                     </fieldset>
                 ) : null}
+                {partway ? (
+                    <fieldset className={styles.exportGroup}>
+                        <legend>Messages</legend>
+                        {radio(
+                            'range',
+                            'all',
+                            range,
+                            setRange,
+                            `All ${formatCount(total.all)}`,
+                            several ? undefined : firstRef
+                        )}
+                        {radio(
+                            'range',
+                            'place',
+                            range,
+                            setRange,
+                            `From the first one on screen${several && !one ? ' in each' : ''} (${formatCount(total.fromPlace)})`
+                        )}
+                    </fieldset>
+                ) : null}
                 <fieldset className={styles.exportGroup}>
                     <legend>Format</legend>
                     <div className={styles.exportSegments}>
@@ -197,7 +272,11 @@ export function ExportDialog({
                         ].map(([value, label]) => (
                             <label key={value} className={styles.exportSegment}>
                                 <input
-                                    ref={!several && value === format ? firstRef : undefined}
+                                    ref={
+                                        !several && !partway && value === format
+                                            ? firstRef
+                                            : undefined
+                                    }
                                     type="radio"
                                     name={`${id}-format`}
                                     value={value}

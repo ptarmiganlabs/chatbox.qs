@@ -201,6 +201,9 @@ function TitleBlock({ model }) {
     );
 }
 
+/** The notes that say messages are missing, which a page without its title block still has to say. */
+const NOTES_OF_MISSING = Object.freeze(['partway', 'truncated']);
+
 /**
  * Write the footer: when it was exported, and where this image falls among the others.
  *
@@ -212,7 +215,7 @@ function TitleBlock({ model }) {
 export function footerText(model, part, titled) {
     // Without the title block the notes are not drawn; what was left out is still said, briefly.
     const left =
-        !titled && model.notes.some((note) => note.kind === 'truncated')
+        !titled && model.notes.some((note) => NOTES_OF_MISSING.includes(note.kind))
             ? `${model.footer} · Not every message is included`
             : model.footer;
     const right = part && part.count > 1 ? `${part.index + 1} of ${part.count}` : null;

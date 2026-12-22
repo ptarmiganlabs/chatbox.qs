@@ -82,6 +82,18 @@ describe('runExport as HTML', () => {
         expect(document.querySelectorAll('iframe')).toHaveLength(0);
     });
 
+    it("starts at the reader's place only when the choice says so", async () => {
+        const place = { messages: VIEW.conversation.messages, starts: [1] };
+        const run = (range) =>
+            runExport({ view: VIEW, choice: { format: 'html', lane: null, range }, place });
+        expect((await run('place')).text).toBe('Saved 1 message as HTML');
+        const part = await saved[0].blob.text();
+        expect(part).not.toContain('Hello');
+        expect(part).toContain('Starts partway: 1 older message was left out.');
+        expect((await run('all')).text).toBe('Saved 2 messages as HTML');
+        expect(await saved[1].blob.text()).not.toContain('Starts partway');
+    });
+
     it('answers null with nothing to export, and saves nothing', async () => {
         const empty = { ...VIEW, conversation: { ...VIEW.conversation, messages: [] } };
         expect(await runExport({ view: empty, choice: { format: 'html' } })).toBeNull();

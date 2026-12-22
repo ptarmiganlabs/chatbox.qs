@@ -1,54 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import supernova from '../../src/index';
 import { flushPromises } from '../fakes/engine';
+import { host, mountObject } from '../helpers/object-host';
 
-/**
- * The message order through the object itself: the button, the rows read, the list and a snapshot.
- *
- * src/index.js runs on nebula's hooks, which work only inside nebula. React's own have the same
- * contract, so they stand in here, and the object's component runs as a React component. What nebula
- * hands the object — the layout, the model, the element — comes from `host`.
- */
-const host = vi.hoisted(() => ({ current: null }));
-
-vi.mock('@nebula.js/stardust', async () => {
-    const { useEffect, useRef, useState } = await import('react');
-    return {
-        useEffect,
-        useRef,
-        useState,
-        useElement: () => host.current.element,
-        useModel: () => host.current.model,
-        useApp: () => host.current.app,
-        useTheme: () => host.current.theme,
-        useRect: () => host.current.rect,
-        useSelections: () => host.current.selections,
-        useInteractionState: () => host.current.interactions,
-        useKeyboard: () => host.current.keyboard,
-        useLayout: () => host.current.layout,
-        useStaleLayout: () => host.current.layout,
-        onContextMenu: () => {},
-        onTakeSnapshot: (callback) => {
-            host.current.takeSnapshot = callback;
-        },
-        // As nebula's: the previous value stays while a newer promise is in flight.
-        usePromise: (make, deps) => {
-            const [settled, setSettled] = useState([undefined, undefined]);
-            useEffect(() => {
-                let current = true;
-                make().then(
-                    (value) => current && setSettled([value, undefined]),
-                    (error) => current && setSettled([undefined, error])
-                );
-                return () => {
-                    current = false;
-                };
-            }, deps);
-            return settled;
-        },
-    };
-});
+/** The message order through the object itself: the button, the rows read, the list and a snapshot. */
+vi.mock('@nebula.js/stardust', async () => (await import('../helpers/object-host')).nebulaHooks());
 
 const row = (n) => [
     { qText: String(n), qNum: n, qElemNumber: n },
@@ -117,47 +74,8 @@ function widenedApp(layout) {
     return app;
 }
 
-/** Put the object on a sheet. */
-async function mount(layout, app = null) {
-    const element = document.createElement('div');
-    document.body.append(element);
-    host.current = {
-        app,
-        element,
-        layout,
-        model: {
-            getProperties: async () => ({}),
-            getEffectiveProperties: async () => ({ qHyperCubeDef: { qDimensions: [] } }),
-            getHyperCubeData: vi.fn(async (_path, [area]) => [
-                { qArea: area, qMatrix: ROWS.slice(area.qTop, area.qTop + area.qHeight) },
-            ]),
-        },
-        theme: { name: () => 'test', getStyle: () => undefined, getColorPickerColor: () => '#000' },
-        rect: { width: 900, height: 600 },
-        selections: { isActive: () => host.current.selecting === true },
-        interactions: { active: true, select: true },
-        keyboard: { enabled: true, active: true },
-        takeSnapshot: null,
-    };
-    const { component } = supernova({});
-    /** Runs the object's component; it draws into `element`, not here. */
-    function Host() {
-        component();
-        return null;
-    }
-    const view = render(<Host />);
-    await act(flushPromises);
-    return {
-        element,
-        model: host.current.model,
-        /** Give the object a new layout, as a property change does. */
-        relayout: async (next) => {
-            host.current.layout = next;
-            view.rerender(<Host />);
-            await act(flushPromises);
-        },
-    };
-}
+/** Put the object on a sheet, over the six messages. */
+const mount = (layout, app = null) => mountObject(supernova, { layout, rows: ROWS, app });
 
 const shown = (element) =>
     [...within(element).getByRole('list').querySelectorAll('[data-message-index]')].map(
