@@ -376,8 +376,11 @@
     color: var(--cqs-muted, #6c6c6c);
 }
 
-/* Read by screen readers, invisible on screen. */
-.srOnly {
+/* Read by screen readers, invisible on screen. The second is the heading the markdown library writes
+   over a message's footnotes: it leaves the hiding to a class, sr-only, that only Sense's own
+   stylesheet defines. */
+.srOnly,
+.bodyMarkdown section[data-footnotes] > h2 {
     position: absolute;
     width: 1px;
     height: 1px;

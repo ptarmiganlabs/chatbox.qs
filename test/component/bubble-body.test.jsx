@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import BubbleBody from '../../src/ui/BubbleBody';
+import { applyCss, objectCss } from '../helpers/stylesheet';
 
 describe('BubbleBody plain text', () => {
     it('renders text as text', () => {
@@ -42,6 +43,31 @@ describe('BubbleBody markdown', () => {
         );
         expect(container.querySelector('table')).toBeTruthy();
         expect(container.querySelector('del')).toBeTruthy();
+    });
+
+    describe('footnotes', () => {
+        const NOTED = 'It doubled.[^1]\n\n[^1]: Measured on 12 December.';
+
+        it('hides the heading nobody typed, and keeps it for screen readers', () => {
+            // The markdown library writes it, in a class that only Qlik Sense's own stylesheet defines.
+            applyCss(objectCss());
+            render(<BubbleBody body={NOTED} format="markdown" />);
+            expect(screen.getByRole('heading', { name: 'Footnotes' })).toHaveStyle({
+                position: 'absolute',
+                width: '1px',
+                height: '1px',
+                overflow: 'hidden',
+            });
+            expect(screen.getByText(/Measured on 12 December\./)).toBeInTheDocument();
+        });
+
+        it('leaves a heading the message wrote itself, whatever it says', () => {
+            applyCss(objectCss());
+            render(<BubbleBody body={`## Footnotes\n\n${NOTED}`} format="markdown" />);
+            const [typed, generated] = screen.getAllByRole('heading', { name: 'Footnotes' });
+            expect(typed).not.toHaveStyle({ position: 'absolute' });
+            expect(generated).toHaveStyle({ position: 'absolute' });
+        });
     });
 
     describe('raw HTML is never parsed', () => {
