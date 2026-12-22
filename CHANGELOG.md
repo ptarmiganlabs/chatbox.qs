@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.0](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.1.1...chatbox-qs-v1.2.0) (2026-12-22)
+
+
+### Features
+
+* export a conversation from the first message on screen ([07b29e3](https://github.com/ptarmiganlabs/chatbox.qs/commit/07b29e3adcb9c199d8250bfb8aa016af8210304c))
+* start Sense's image and PDF export at the first message on screen ([09e7434](https://github.com/ptarmiganlabs/chatbox.qs/commit/09e7434d118915323d3ba46a3ef94aaf32442a66))
+
+
+### Bug Fixes
+
+* leave the "Footnotes" heading out of sight in an exported conversation ([423602d](https://github.com/ptarmiganlabs/chatbox.qs/commit/423602df88608343620f14ed4cbeb768fdc3d82c))
+* the export dialog keeps its place and focus when messages reload ([d51ada3](https://github.com/ptarmiganlabs/chatbox.qs/commit/d51ada319b91c7b511d73f89a2669c0ebf287eba))
+
+
+### Documentation
+
+* record the check of the export choice in Qlik Sense ([dc414ca](https://github.com/ptarmiganlabs/chatbox.qs/commit/dc414ca420258cd38c4a3610aec3e3fb10d9cd86))
+
 ## [1.1.1](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.1.0...chatbox-qs-v1.1.1) (2026-12-18)
 
 
