@@ -21,7 +21,7 @@
 import { useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { GroupedVirtuoso, Virtuoso } from 'react-virtuoso';
 import styles from './chat.module.css';
-import { bubbleKey, messageAtTop, returnIndex } from './reader-place';
+import { bubbleKey, isAtEnd, messageAtTop, placeIn, returnIndex } from './reader-place';
 import { scrollToElement } from './scroll';
 
 /**
@@ -47,10 +47,28 @@ function firstMessageOf(rows, item) {
 }
 
 /**
+ * Tell which items each day holds.
+ *
+ * @param {?{groupCounts: number[], labels: string[]}} dayGroups - Day groups over the items, or null for no
+ *   day headers.
+ * @param {number} count - How many items there are.
+ * @returns {Array<{label: string, first: number, end: number}>} Each day's heading, its first item and the
+ *   item after its last; without day headers, one with no heading that holds every item.
+ */
+function daysOf(dayGroups, count) {
+    let end = 0;
+    return (dayGroups?.groupCounts ?? [count]).map((items, day) => {
+        const first = end;
+        end += items;
+        return { label: dayGroups?.labels[day] ?? '', first, end };
+    });
+}
+
+/**
  * Render a list of messages.
  *
  * @param {object} props - Component props.
- * @param {object} [props.ref] - Receives the handle: `readingIndex()`, `firstVisibleIndex()`,
+ * @param {object} [props.ref] - Receives the handle: `readingIndex()`, `atEnd()`, `firstVisibleIndex()`,
  *   `jumpTo(index)`, `reveal(index, options)`, `container(index)` and `contains(node)`.
  * @param {Array<object>} props.messages - The messages in this list, in display order.
  * @param {number} [props.offset] - The conversation index of the first of them.
@@ -62,7 +80,8 @@ function firstMessageOf(rows, item) {
  *   index, or given `rows`, the row at a row index.
  * @param {boolean} [props.renderAll] - Render every message rather than virtualizing.
  * @param {boolean} [props.live] - Whether this is a live object, not an export render.
- * @param {number} [props.initialIndex] - The index within this list to start at.
+ * @param {?Array<{key: string, end: boolean}>} [props.places] - For an export, where the reader was in each
+ *   list shown, from `readPlaceSnapshot`: this list starts at the one that is in it. Null to start at the top.
  * @param {string} props.label - The list's accessible name.
  * @param {boolean} [props.busy] - Whether newer messages are loading.
  * @param {Function} [props.onKeyDown] - Keyboard handler for the list.
@@ -81,7 +100,7 @@ export function ConversationList({
     renderItem,
     renderAll = false,
     live = true,
-    initialIndex = 0,
+    places = null,
     label,
     busy = false,
     onKeyDown,
@@ -208,6 +227,15 @@ export function ConversationList({
             },
 
             /**
+             * Tell whether the reader has scrolled to the end of the list.
+             *
+             * @returns {boolean} True at the end of a list that does not fit its view.
+             */
+            atEnd() {
+                return isAtEnd(latest.current.renderAll ? listRef.current : scrollerRef.current);
+            },
+
+            /**
              * Tell the first message the virtualizer draws.
              *
              * @returns {number} Its conversation index.
@@ -281,23 +309,34 @@ export function ConversationList({
     );
 
     /**
-     * Day label to show before a message, for the non-virtualized path.
+     * Render some of the items in full, day by day.
      *
      * GroupedVirtuoso renders its own sticky headers, so this is only needed
      * where virtualization is off — the export path, which re-renders every row.
      *
-     * @param {number} index - Index of the item.
-     * @returns {?string} The label, or null when this item continues the day.
+     * @param {Array<object>} days - The days, from {@link daysOf}.
+     * @param {number} from - The first item to render.
+     * @param {number} to - The item after the last one.
+     * @returns {Array<?object>} The days, each with its heading unless it began before these items.
      */
-    const separatorBefore = (index) => {
-        if (!dayGroups) return null;
-        let seen = 0;
-        for (let g = 0; g < dayGroups.groupCounts.length; g += 1) {
-            if (index === seen) return dayGroups.labels[g] || null;
-            seen += dayGroups.groupCounts[g];
-        }
-        return null;
-    };
+    const renderDays = (days, from, to) =>
+        days.map(({ label, first, end }) => {
+            const items = [];
+            for (let i = Math.max(first, from); i < Math.min(end, to); i += 1) {
+                items.push(
+                    <div key={bubbleKey(messages[firstMessageOf(rows, i)])}>{itemContent(i)}</div>
+                );
+            }
+            if (items.length === 0) return null;
+            return (
+                <div key={first}>
+                    {label && first >= from ? (
+                        <div className={styles.separator}>{label}</div>
+                    ) : null}
+                    {items}
+                </div>
+            );
+        });
 
     /**
      * Render the virtualizer's item.
@@ -308,12 +347,44 @@ export function ConversationList({
     const itemContent = (index) => renderItem(rows ? index : offset + index);
     const itemCount = rows ? rows.count : messages.length;
 
+    // Where an export starts: at the item that was at the top of the reader's view. For a reader at the end
+    // that is past the last item, so the export ends with it: started at the item at the top, which is
+    // seldom whole on screen, the last message would be cut instead.
+    const place = placeIn(places, messages);
+    const start = place.end ? itemCount : itemOf(rows, place.index);
+
+    /**
+     * Render every item, for an export: from where the reader was, with the ones above it in the height that
+     * is left (see `.listPartway`), so that the end of a conversation does not leave the picture half empty.
+     *
+     * @returns {object|Array<?object>} The rendered items.
+     */
+    const renderEveryItem = () => {
+        const days = daysOf(dayGroups, itemCount);
+        if (start <= 0) return renderDays(days, 0, itemCount);
+        // The day the start is in the middle of keeps its heading at the top, as on screen.
+        const day = days.find(({ first, end }) => first < start && start < end)?.label;
+        return (
+            <>
+                {day ? (
+                    <div className={`${styles.separator} ${styles.listHeld}`} aria-hidden="true">
+                        {day}
+                    </div>
+                ) : null}
+                <div className={styles.listAbove}>{renderDays(days, 0, start)}</div>
+                <div className={styles.listFrom}>{renderDays(days, start, itemCount)}</div>
+            </>
+        );
+    };
+
+    let listClass = styles.list;
+    // Every row rendered in a live object: the list itself must scroll.
+    if (renderAll && live) listClass += ` ${styles.listScroll}`;
+    if (start > 0) listClass += ` ${styles.listPartway}`;
+
     return (
         <div
-            className={
-                // Every row rendered in a live object: the list itself must scroll.
-                renderAll && live ? `${styles.list} ${styles.listScroll}` : styles.list
-            }
+            className={listClass}
             role="list"
             aria-label={label}
             aria-busy={busy ? 'true' : undefined}
@@ -324,21 +395,13 @@ export function ConversationList({
                 // Export and print re-render from the layout in a headless
                 // browser, where a virtualized window would capture only the
                 // rows that happened to be visible.
-                Array.from({ length: itemCount }, (_, i) => (
-                    <div key={bubbleKey(messages[firstMessageOf(rows, i)])}>
-                        {separatorBefore(i) ? (
-                            <div className={styles.separator}>{separatorBefore(i)}</div>
-                        ) : null}
-                        {itemContent(i)}
-                    </div>
-                ))
+                renderEveryItem()
             ) : dayGroups ? (
                 // GroupedVirtuoso gives genuinely sticky day headers. A
                 // separator rendered as an ordinary item cannot stick,
                 // because the virtualizer positions items itself.
                 <GroupedVirtuoso
                     ref={virtuosoRef}
-                    initialTopMostItemIndex={initialIndex}
                     rangeChanged={handleRangeRef.current}
                     scrollerRef={handleScrollerRef.current}
                     // react-virtuoso makes its scroller tabbable by
@@ -362,7 +425,6 @@ export function ConversationList({
             ) : (
                 <Virtuoso
                     ref={virtuosoRef}
-                    initialTopMostItemIndex={initialIndex}
                     rangeChanged={handleRangeRef.current}
                     scrollerRef={handleScrollerRef.current}
                     // react-virtuoso makes its scroller tabbable by

@@ -137,8 +137,8 @@ messages, which it offers first every time, or from the first one on screen. An
 export that starts partway says how many messages it left out.
 
 Sense's own "Download as image" and "Download as PDF" still work, and start at
-the top of the conversation wherever you have scrolled to: they draw the object
-once, at one size, on the server.
+the first message on screen. They draw the object once, at one size, on the
+server, so a long conversation is cut at the object's frame.
 
 DOCUMENTATION
 -------------

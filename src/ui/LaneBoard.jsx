@@ -89,7 +89,8 @@ function PageButton({ ref, direction, count, tabbable, onClick }) {
  *
  * @param {object} props - Component props.
  * @param {object} [props.ref] - Receives the handle, the same as a `ConversationList`'s, by message index;
- *   `readingIndex(lane)` takes the lane to read, the one last scrolled, clicked or focused by default.
+ *   `readingIndex(lane)` takes the lane to read, the one last scrolled, clicked or focused by default, and
+ *   `atEnd(lane)` the lane to ask about.
  * @param {object} props.board - The board, from `buildBoard`.
  * @param {function(number): object} props.renderRow - Renders the message at a board index.
  * @param {boolean} [props.dateSeparators] - Whether lanes have day headers.
@@ -97,6 +98,8 @@ function PageButton({ ref, direction, count, tabbable, onClick }) {
  *   the reader's clock now by default.
  * @param {boolean} [props.renderAll] - Render every message rather than virtualizing.
  * @param {boolean} [props.live] - Whether this is a live object, not an export render.
+ * @param {?Array<object>} [props.places] - For an export, where the reader was in each lane, from
+ *   `readPlaceSnapshot`.
  * @param {boolean} [props.busy] - Whether newer messages are loading.
  * @param {?string} [props.caption] - The line above the lanes, from `laneCaption`.
  * @param {Function} [props.onKeyDown] - Keyboard handler for the lists.
@@ -119,6 +122,7 @@ export function LaneBoard({
     today,
     renderAll = false,
     live = true,
+    places = null,
     busy = false,
     caption = null,
     picking = null,
@@ -227,6 +231,18 @@ export function LaneBoard({
                 const target = now.lanes[lane] ?? now.lanes[0];
                 const list = target ? lists.current.get(target.key) : null;
                 return list ? list.readingIndex() : (target?.start ?? 0);
+            },
+
+            /**
+             * Tell whether the reader has scrolled to the end of a lane.
+             *
+             * @param {number} lane - The lane.
+             * @returns {boolean} True at its end; at the end of the rows when the lanes share them.
+             */
+            atEnd(lane) {
+                const { board: now } = latest.current;
+                const list = now.rows ? rowsRef.current : lists.current.get(now.lanes[lane]?.key);
+                return list?.atEnd() ?? false;
             },
 
             /**
@@ -426,6 +442,7 @@ export function LaneBoard({
                         renderItem={renderCells}
                         renderAll={renderAll}
                         live={live}
+                        places={places}
                         label={`Conversations side by side, ${counted(board.messages.length, 'message', 'messages')}`}
                         busy={busy}
                         onKeyDown={onKeyDown}
@@ -478,6 +495,7 @@ export function LaneBoard({
                                     renderItem={renderRow}
                                     renderAll={renderAll}
                                     live={live}
+                                    places={places}
                                     label={`${lane.label}, ${counted(lane.count, 'message', 'messages')}`}
                                     busy={busy}
                                     onKeyDown={onKeyDown}

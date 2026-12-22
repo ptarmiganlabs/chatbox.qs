@@ -62,8 +62,8 @@ The dialog scrolls when it is taller than the object. Before 1.2.0 its edges cou
   partway and that Maximum messages left messages out.
 - **There is no choice of where to stop.** An export always runs to the end of the conversation.
 - **Copy conversation as text** and **Copy conversation as JSON** still copy every message.
-- **Qlik Sense's own image and PDF export** still starts at the top of the conversation, wherever you have
-  scrolled to.
+- **Qlik Sense's own image and PDF export** has no such choice. From 1.2.0 it always starts at the first
+  message on screen, and it is still a single picture, cut at the object's frame.
 
 ---
 
@@ -73,8 +73,6 @@ The dialog scrolls when it is taller than the object. Before 1.2.0 its edges cou
   pull request's title. The same number is in the paragraphs on the legend and on small objects.
 - Proposed page: Usage → Copying and exporting, under **Exporting the whole conversation**: the choice in
   **The dialog**, the new line in **The title block**, and one sentence in the section's opening paragraph.
-- **Correct a line on that page in the same pass.** Under **What it does not do** it says Qlik Sense's own
-  exports "still show the part on screen". They start at the top, as the page's own section on them says.
 - Screenshot to take: the dialog over a conversation scrolled partway, with **All** chosen.
 - The counts, the notes and the files were checked with a build of this change installed in Qlik Sense
   (client-managed, May 2026): one conversation and conversations that scroll together, in both orders;

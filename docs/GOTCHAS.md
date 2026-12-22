@@ -918,3 +918,37 @@ session object kept the key, but entry 57 found a saved object leaving out a def
 by an earlier build is written once more the next time it is edited, and then holds — unless its
 expressions were set outside the panel, which the sync never rewrites, so its empty slots stay. _Guard:
 `test/unit/sync-attrs.test.js`, `test/unit/data-targets.test.js`._
+
+## 63. Sense's own export cannot be scrolled, so it has to be told where the reader was
+
+Sense photographs a new drawing of the object (entry 29), and nobody has scrolled that one. So its image
+and PDF exports always showed the top of the conversation, wherever the reader was. The snapshot had
+carried a place since 0.3.0, `firstVisibleIndex`, and nothing came of it: it went to the virtualizer as
+the item to start at, and an export draws every message without the virtualizer.
+
+Two things stood in the way of simply using it. It is the first message the virtualizer _draws_, which
+lies out of view above the first one on screen (entry 28). And every snapshot in a saved story holds it.
+They have always been drawn from the top, and would have changed without anyone touching them.
+
+**Rule:** the place has a key of its own in the snapshot, `chatboxPlace`, which older snapshots lack: for
+each list shown, the key of the message at the top, read off the screen, and whether the list was scrolled
+to its end. Leave `firstVisibleIndex` without a meaning.
+
+- **It is a message, not a number of pixels.** The picture is drawn at a size of its own: a custom image
+  size, a PDF fitted to the page, a story resized by hand.
+- **The list is laid out from there, not scrolled there** (`.listPartway`). The messages from the place on
+  have their own height; the ones above get what is left, and are cut at their top. A scroll position set
+  once is a number of pixels again, wrong as soon as the size changes or a font arrives. Laid out, the
+  place holds, a message cut on screen is whole in the picture, and the end of a conversation fills the
+  picture instead of leaving it half empty.
+- **At the very end the picture ends with the last message** instead of starting with the first one on
+  screen. That one is seldom whole there, so starting with it would cut the last one.
+- **The day at the top is the real heading, stuck there**, over the end of the message above it, as on
+  screen. A copy that is not drawn keeps the height of one heading for it. What it covers is not in the
+  file either: the PDF Sense makes holds one picture per object and no text (May 2026).
+
+jsdom lays nothing out, so the tests hold the record, the order of the rows and the styles, but not the
+picture. Look at real ones before changing those styles: at the object's size, taller and smaller, partway
+down and at the end, on screen and printed. _Guard: `test/unit/snapshot.test.js`, "where the reader was, in
+a snapshot"; `test/component/conversation-list.test.jsx`; `test/component/export-from-place.test.jsx`,
+"Sense's own export, from the reader's place"._

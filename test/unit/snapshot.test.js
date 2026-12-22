@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest';
 import {
     isSnapshot,
     readLaneSnapshot,
+    readPlaceSnapshot,
     readSnapshot,
     shouldRenderAll,
     writeLaneSnapshot,
     writeOrderSnapshot,
+    writePlaceSnapshot,
     writeSnapshot,
 } from '../../src/ui/snapshot';
 import { ZONE_NAMES, inTimeZone } from '../helpers/time-zones';
@@ -172,5 +174,50 @@ describe('lanes in a snapshot', () => {
     it('keeps only keys that are text', () => {
         const layout = writeLaneSnapshot(writeSnapshot({}, {}), ['v:A', 7, null]);
         expect(readLaneSnapshot(layout)).toEqual({ keys: ['v:A'] });
+    });
+});
+
+describe('where the reader was, in a snapshot', () => {
+    const messages = ['1', '2', '3', '4'].map((id) => ({ id, key: `k${id}` }));
+    const place = { messages, order: 'oldest', starts: [1, 2], ends: [false, true] };
+
+    it('records the message each list had at its top, beside the view state', () => {
+        const layout = inTimeZone('UTC', () =>
+            writeSnapshot({}, { firstVisibleIndex: 4, openId: null }, TAKEN)
+        );
+        // Through JSON, as the layout travels to the server that draws it.
+        const drawn = JSON.parse(JSON.stringify(writePlaceSnapshot(layout, place)));
+        expect(readPlaceSnapshot(drawn)).toEqual([
+            { key: 'k2', end: false },
+            { key: 'k3', end: true },
+        ]);
+        expect(readSnapshot(drawn)).toEqual({ firstVisibleIndex: 4, openId: null, today: TAKEN });
+    });
+
+    it('records nothing when no conversation is shown', () => {
+        const layout = writeSnapshot({}, {});
+        const before = JSON.stringify(layout);
+        writePlaceSnapshot(layout, null);
+        writePlaceSnapshot(layout, { messages: [], order: 'oldest', starts: [0], ends: [false] });
+        expect(JSON.stringify(layout)).toBe(before);
+        expect(readPlaceSnapshot(layout)).toBeNull();
+        expect(writePlaceSnapshot(null, place)).toBeNull();
+    });
+
+    it('reads no place from a snapshot taken before one was recorded', () => {
+        // A story may hold one, and has always shown it from the top: the index beside it does not count.
+        const old = { snapshotData: { chatbox: { firstVisibleIndex: 3, openId: null } } };
+        expect(readPlaceSnapshot(old)).toBeNull();
+    });
+
+    it('reads nothing from an ordinary layout, and leaves junk out', () => {
+        const tops = [{ key: 'k2', end: 'yes' }, { key: 7 }, null, 'k3'];
+        expect(readPlaceSnapshot({ snapshotData: { chatboxPlace: { tops } } })).toBeNull();
+        expect(readPlaceSnapshot({})).toBeNull();
+        const layout = writeSnapshot({}, {});
+        layout.snapshotData.chatboxPlace = { tops };
+        expect(readPlaceSnapshot(layout)).toEqual([{ key: 'k2', end: false }]);
+        layout.snapshotData.chatboxPlace = { tops: 'k2' };
+        expect(readPlaceSnapshot(layout)).toBeNull();
     });
 });
