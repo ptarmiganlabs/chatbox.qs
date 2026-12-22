@@ -197,6 +197,16 @@ body { margin: 0; }
 .cx-body p { margin: 0 0 0.45em; }
 .cx-body ul, .cx-body ol { margin: 0 0 0.45em; padding-inline-start: 1.3em; }
 .cx-body h1, .cx-body h2, .cx-body h3, .cx-body h4 { margin: 0.2em 0 0.35em; font-size: 1.05em; line-height: 1.3; }
+/* The heading the markdown library writes over a message's footnotes: for screen readers only, as in the
+   object. */
+.cx-body section[data-footnotes] > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
 .cx-body blockquote {
     margin: 0 0 0.45em;
     padding-inline-start: 10px;

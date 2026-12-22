@@ -3,7 +3,8 @@ import { render, within } from '@testing-library/react';
 import { buildBoard } from '../../src/chat/lanes';
 import { buildExportModel } from '../../src/export/export-model';
 import ExportDocument, { footerText, sheetWidth } from '../../src/export/ExportDocument';
-import { LANE_WIDTH, SINGLE_WIDTH } from '../../src/export/export-styles';
+import { EXPORT_CSS, LANE_WIDTH, SINGLE_WIDTH } from '../../src/export/export-styles';
+import { applyCss } from '../helpers/stylesheet';
 
 const people = {
     Ada: {
@@ -106,6 +107,26 @@ describe('ExportDocument', () => {
         const drawn = draw(hostile).container;
         expect(drawn.querySelector('.cx-body img')).toBeNull();
         expect(drawn.querySelector('.cx-body')).toHaveTextContent('<img src=x onerror=alert(1)>');
+    });
+
+    it('hides the heading over footnotes as the object does, but not one a message wrote', () => {
+        // The export has only its own sheet, so neither the object's rule nor Sense's reaches it.
+        applyCss(EXPORT_CSS);
+        const body = '## Footnotes\n\nIt doubled.[^1]\n\n[^1]: Measured on 12 December.';
+        const noted = view([message('1', 'T1', body, { bodyFormat: 'markdown' })]);
+        const { container } = draw(buildExportModel(noted));
+        const [typed, generated] = within(container.querySelector('.cx-body')).getAllByRole(
+            'heading',
+            { name: 'Footnotes' }
+        );
+        expect(typed).not.toHaveStyle({ position: 'absolute' });
+        expect(generated).toHaveStyle({
+            position: 'absolute',
+            width: '1px',
+            height: '1px',
+            overflow: 'hidden',
+        });
+        expect(container.querySelector('.cx-body')).toHaveTextContent('Measured on 12 December.');
     });
 
     it('shows a picture where it can be drawn, and initials where it cannot', () => {
