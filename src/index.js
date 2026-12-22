@@ -1123,7 +1123,10 @@ export default function supernova(galaxy) {
                                     }))
                                   : null,
                               lane: exportAsk.lane,
-                              counts: exportCounts({ conversation: shown, board }, exportAsk.place),
+                              counts: exportCounts(
+                                  { conversation: shown, board, settings },
+                                  exportAsk.place
+                              ),
                               initial: exportChoiceRef.current,
                               /**
                                * Close the dialog without exporting.

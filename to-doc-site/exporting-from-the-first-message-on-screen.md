@@ -15,7 +15,8 @@ The numbers are how many messages each choice exports. **All** is chosen every t
 whatever you exported last, so nobody exports part of a conversation by accident. The format and the other
 options are still remembered.
 
-The place is the one you had when you opened the dialog.
+The place is the one you had when you opened the dialog. A selection made elsewhere on the sheet while the
+dialog is open does not change it, unless it removes the message the export would start at.
 
 ### With conversations side by side
 
@@ -51,8 +52,8 @@ The dialog scrolls when it is taller than the object. Before 1.2.0 its edges cou
 
 - at the top of the conversation, where the first message is on screen;
 - with conversations that scroll together, for one whose messages all lie above the row at the top;
-- once a selection elsewhere on the sheet has changed the messages while the dialog was open. The export
-  then holds every message.
+- once a selection elsewhere on the sheet has removed the message the export would start at, while the
+  dialog was open. The export then holds every message.
 
 ## What it does not change
 

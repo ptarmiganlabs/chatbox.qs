@@ -225,7 +225,7 @@ export function ChatLog({
 
     // What is shown now, for the handle, which is made once.
     const latest = useRef(null);
-    latest.current = { messages, board };
+    latest.current = { messages, board, order: settings.order };
 
     useImperativeHandle(
         ref,
@@ -233,14 +233,16 @@ export function ChatLog({
             /**
              * Find where the reader is in every conversation shown.
              *
-             * @returns {{messages: Array<object>, starts: Array<number>}} The messages shown, and the index
-             *     among them of the first one on screen: one per lane, or a single one without lanes.
+             * @returns {{messages: Array<object>, order: string, starts: Array<number>}} The messages shown,
+             *     their order, and the index among them of the first one on screen: one per lane, or a single
+             *     one without lanes.
              */
             readingPlace() {
-                const { messages: shown, board: lanes } = latest.current;
+                const { messages: shown, board: lanes, order } = latest.current;
                 const body = bodyRef.current;
                 return {
                     messages: shown,
+                    order,
                     starts: lanes
                         ? lanes.lanes.map((_, lane) => body?.readingIndex(lane) ?? 0)
                         : [body?.readingIndex() ?? 0],

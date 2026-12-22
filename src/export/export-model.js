@@ -14,6 +14,7 @@ import { laneKeyOf, laneLabelOf } from '../chat/lanes';
 import { ORDERS, readOrder } from '../chat/order';
 import { HIGHLIGHT_KINDS } from '../qix/highlight-source';
 import { legendEntries } from '../highlight/legend';
+import { bubbleKey } from '../ui/reader-place';
 import { counted, formatCount } from '../util/format';
 
 /** The formats an export can be written in. */
@@ -199,14 +200,47 @@ export function partwayNote(skipped, order) {
 }
 
 /**
- * List the messages of each conversation shown, all of them or from the reader's place on.
+ * Find where each conversation shown starts, from the reader's place on.
  *
- * A place belongs to the messages it was read among. Once a selection has replaced them its indices mean
- * other messages, so it is passed over: everything is a better answer than a start the reader never saw.
+ * A place belongs to the messages it was read among. Every new layout brings new ones, and so does a resize
+ * that changes how many conversations fit, so the messages to start at are looked up among them by key, as
+ * the list finds its own place again. A conversation whose start has gone, or that was not shown before,
+ * starts at its first message: everything is a better answer than a start the reader never saw. All of them
+ * do once the order is flipped, since the list then starts again at its top.
  *
  * @param {object} view - The view, as {@link buildExportModel} takes it.
- * @param {?{messages: Array<object>, starts: Array<number>}} [place] - Where the reader was, from the
- *     conversation's `readingPlace()`; null for every message.
+ * @param {object} place - Where the reader was, as {@link buildExportModel} takes it.
+ * @returns {Array<number>} The index each conversation starts at; an empty list for every message.
+ */
+function startsOf(view, place) {
+    const { board = null } = view;
+    const { messages } = view.conversation;
+    if (place.messages === messages) return place.starts;
+    if (readOrder(place.order) !== readOrder(view.settings?.order)) return [];
+    const at = new Map(messages.map((message, index) => [bubbleKey(message), index]));
+    /**
+     * Find a message of the place among the ones shown now.
+     *
+     * @param {?object} message - The message.
+     * @returns {number} Its index; 0, which holds everything, when it has gone.
+     */
+    const now = (message) => (message && at.get(bubbleKey(message))) ?? 0;
+    const starts = place.starts.map((start) => place.messages[start]);
+    if (!board) return [now(starts[0])];
+    if (!board.rows)
+        return board.lanes.map(({ key }) => now(starts.find((each) => laneKeyOf(each) === key)));
+    // Linked lanes share the row at the top, whose first message may have gone with a lane that no longer fits.
+    const shown = new Set(board.lanes.map((lane) => lane.key));
+    const first = place.messages.slice(place.starts[0]).find((each) => shown.has(laneKeyOf(each)));
+    const start = board.rows.start[board.rows.of[now(first)]];
+    return board.lanes.map(() => start);
+}
+
+/**
+ * List the messages of each conversation shown, all of them or from the reader's place on.
+ *
+ * @param {object} view - The view, as {@link buildExportModel} takes it.
+ * @param {?object} [place] - Where the reader was, as {@link buildExportModel} takes it; null for every message.
  * @returns {Array<Array<number>>} The messages' indices in the view: a list per lane, or one list.
  */
 function indicesShown(view, place = null) {
@@ -214,9 +248,10 @@ function indicesShown(view, place = null) {
     const conversations = view.board
         ? view.board.lanes.map((lane) => [...lane.indices])
         : [messages.map((_, index) => index)];
-    if (place?.messages !== messages) return conversations;
+    if (!place) return conversations;
+    const starts = startsOf(view, place);
     return conversations.map((indices, number) =>
-        indices.filter((index) => index >= (place.starts[number] ?? 0))
+        indices.filter((index) => index >= (starts[number] ?? 0))
     );
 }
 
@@ -274,6 +309,25 @@ function singleHeading(messages, title) {
 }
 
 /**
+ * List the messages to read the days of an export from: the ones it holds, but for an undated first one.
+ *
+ * A message without a timestamp belongs to the day of the last dated one before it, as on screen. An export
+ * that starts at it leaves that one out, so its day is read from there.
+ *
+ * @param {Array<object>} messages - Every message of the view, by index.
+ * @param {Array<number>} indices - The indices of the messages exported, in order.
+ * @param {?Int32Array} [prevInLane] - The message before each one in its own lane, from the board, to look
+ *     only there; null to look among them all.
+ * @returns {Array<object>} A message for each index.
+ */
+function datedMessages(messages, indices, prevInLane = null) {
+    let first = indices[0] ?? -1;
+    while (first >= 0 && wallClockOf(messages[first]) === null)
+        first = prevInLane ? prevInLane[first] : first - 1;
+    return indices.map((index, position) => messages[position === 0 && first >= 0 ? first : index]);
+}
+
+/**
  * Lay out one column of messages: a day row where a day starts, and a row per message.
  *
  * @param {Array<object>} messages - Every message of the view, by index.
@@ -281,16 +335,18 @@ function singleHeading(messages, title) {
  * @param {object} options - How.
  * @param {number} options.gapSec - The gap that starts a new cluster.
  * @param {boolean} options.days - Whether days are separated.
+ * @param {?Int32Array} [options.prevInLane] - For one of several lanes, the board's `prevInLane`.
  * @returns {Array<object>} The rows.
  */
-function columnRows(messages, indices, { gapSec, days }) {
+function columnRows(messages, indices, { gapSec, days, prevInLane = null }) {
     const column = indices.map((index) => messages[index]);
-    const starts = days ? dayStarts(column) : new Uint8Array(column.length);
+    const dated = datedMessages(messages, indices, prevInLane);
+    const starts = days ? dayStarts(dated) : new Uint8Array(column.length);
     const rows = [];
     indices.forEach((index, position) => {
         const message = messages[index];
         if (starts[position]) {
-            const wallClock = wallClockOf(message);
+            const wallClock = wallClockOf(dated[position]);
             if (wallClock !== null) {
                 rows.push({ kind: 'day', key: `d${index}`, label: dayHeading(wallClock) });
             }
@@ -321,7 +377,8 @@ function linkedRows(board, indices, { gapSec, days }) {
     const { rows, laneOf, messages, lanes } = board;
     // Counted among the messages laid out, not the board's own: an export that starts partway through a day
     // names that day too.
-    const starts = days ? dayStarts(indices.map((index) => messages[index])) : null;
+    const dated = datedMessages(messages, indices);
+    const starts = days ? dayStarts(dated) : null;
     const previous = new Array(lanes.length).fill(null);
     const out = [];
     let row = -1;
@@ -333,7 +390,7 @@ function linkedRows(board, indices, { gapSec, days }) {
             cells = new Array(lanes.length).fill(null);
             out.push({ kind: 'messages', key: `r${row}`, cells });
         }
-        const wallClock = starts?.[position] ? wallClockOf(message) : null;
+        const wallClock = starts?.[position] ? wallClockOf(dated[position]) : null;
         // Above the row the message is in, which is the last one so far.
         if (wallClock !== null)
             out.splice(-1, 0, { kind: 'day', key: `d${index}`, label: dayHeading(wallClock) });
@@ -359,19 +416,21 @@ function linkedRows(board, indices, { gapSec, days }) {
  * @param {object} options - How.
  * @param {number} options.gapSec - The gap that starts a new cluster.
  * @param {boolean} options.days - Whether days are separated.
+ * @param {Int32Array} options.prevInLane - The board's `prevInLane`.
  * @returns {Array<object>} The rows.
  */
-function freeRows(messages, conversations, { gapSec, days }) {
+function freeRows(messages, conversations, { gapSec, days, prevInLane }) {
     const depth = Math.max(0, ...conversations.map((indices) => indices.length));
+    const dated = conversations.map((indices) => datedMessages(messages, indices, prevInLane));
     const out = [];
     for (let position = 0; position < depth; position++) {
-        const cells = conversations.map((indices) => {
+        const cells = conversations.map((indices, lane) => {
             if (position >= indices.length) return null;
             const index = indices[position];
             const message = messages[index];
             const previous = position > 0 ? messages[indices[position - 1]] : null;
-            const wallClock = wallClockOf(message);
-            const previousClock = previous ? wallClockOf(previous) : null;
+            const wallClock = wallClockOf(dated[lane][position]);
+            const previousClock = previous ? wallClockOf(dated[lane][position - 1]) : null;
             const newDay =
                 days &&
                 wallClock !== null &&
@@ -414,8 +473,8 @@ export function laneAt(board, target) {
  *     board order with lanes), `board`, `highlights`, `settings` and `layout`.
  * @param {object} [options] - What to export.
  * @param {?number} [options.lane] - The lane to export alone; null for every conversation shown.
- * @param {?{messages: Array<object>, starts: Array<number>}} [options.place] - Where the reader was, from the
- *     conversation's `readingPlace()`, to start each conversation there; null for every message.
+ * @param {?{messages: Array<object>, order: string, starts: Array<number>}} [options.place] - Where the reader
+ *     was, from the conversation's `readingPlace()`, to start each conversation there; null for every message.
  * @param {number} [options.now] - When, in epoch milliseconds.
  * @returns {?object} The model: `heading`, `facts` (lines under the heading), `notes`, `legend`,
  *     `showLabels`, `columns` (one per conversation, each `label` and `count`), `headed` (whether the
@@ -444,7 +503,7 @@ export function buildExportModel(view, { lane = null, place = null, now = Date.n
         const chosen = board.lanes[lane];
         indices = conversations[lane];
         columns = [{ label: chosen.label, count: indices.length }];
-        rows = columnRows(messages, indices, { gapSec, days });
+        rows = columnRows(messages, indices, { gapSec, days, prevInLane: board.prevInLane });
         heading = chosen.label;
         conversationLabel = chosen.label;
         held = chosen.indices.length;
@@ -456,7 +515,7 @@ export function buildExportModel(view, { lane = null, place = null, now = Date.n
         }));
         rows = board.rows
             ? linkedRows(board, indices, { gapSec, days })
-            : freeRows(messages, conversations, { gapSec, days });
+            : freeRows(messages, conversations, { gapSec, days, prevInLane: board.prevInLane });
         heading = title || counted(board.lanes.length, 'conversation', 'conversations');
     } else {
         [indices] = conversations;

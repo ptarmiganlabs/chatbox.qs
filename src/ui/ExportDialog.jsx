@@ -13,7 +13,7 @@
  *
  * Keys pressed in it stay in it: the conversation underneath moves its focus on the arrow keys.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatCount } from '../util/format';
 import styles from './chat.module.css';
 
@@ -98,6 +98,8 @@ export function ExportDialog({
     const [title, setTitle] = useState(initial.title !== false);
     const [busy, setBusy] = useState(null);
     const firstRef = useRef(null);
+    // The control in focus, to tell when a render takes it away.
+    const focusedRef = useRef(null);
     const id = useId();
 
     const one = clicked !== null && scope === 'lane';
@@ -109,6 +111,13 @@ export function ExportDialog({
     useEffect(() => {
         firstRef.current?.focus({ preventScroll: true });
     }, []);
+
+    // New messages can leave nothing to choose between. A choice that goes while it has focus drops the focus
+    // on the page, where Escape no longer reaches the dialog, so the first choice left takes it.
+    useLayoutEffect(() => {
+        if (focusedRef.current?.isConnected === false)
+            firstRef.current?.focus({ preventScroll: true });
+    });
 
     /**
      * Run the export with what is chosen.
@@ -185,6 +194,12 @@ export function ExportDialog({
     return (
         <div
             className={styles.exportOverlay}
+            onFocus={(event) => {
+                focusedRef.current = event.target;
+            }}
+            onBlur={() => {
+                focusedRef.current = null;
+            }}
             onKeyDown={onKeyDown}
             onPointerDown={(event) => {
                 event.stopPropagation();

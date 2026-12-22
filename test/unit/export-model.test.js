@@ -57,9 +57,9 @@ const listView = (messages, extra = {}) => ({
     ...extra,
 });
 
-/** A view of messages side by side. */
-const boardView = (messages, scroll = 'linked', extra = {}) => {
-    const board = buildBoard(messages, { max: 4, scroll });
+/** A view of messages side by side, in at most `max` lanes. */
+const boardView = (messages, scroll = 'linked', extra = {}, max = 4) => {
+    const board = buildBoard(messages, { max, scroll });
     return {
         conversation: { messages: board.messages, meta: { truncated: false }, diagnostics: [] },
         board,
@@ -217,6 +217,7 @@ describe("buildExportModel, from the reader's place on", () => {
         const { messages } = view.conversation;
         return {
             messages,
+            order: view.settings.order,
             starts: bodies.map((body) => messages.findIndex((each) => each.body === body)),
         };
     };
@@ -278,13 +279,73 @@ describe("buildExportModel, from the reader's place on", () => {
         );
     });
 
-    it('holds everything once other messages have replaced the ones the place was read among', () => {
-        const view = listView(messages);
-        const place = placeAt(view, 'yes');
-        const later = listView([...messages]);
-        expect(buildExportModel(later, { place }).messageCount).toBe(4);
-        expect(partwayOf(buildExportModel(later, { place }))).toBeUndefined();
-        expect(exportCounts(later, place)).toEqual([{ all: 4, fromPlace: 4 }]);
+    it('keeps its place when a new layout brings the same messages, in either order', () => {
+        const newest = { settings: { groupGapSec: 120, order: 'newest' } };
+        for (const [shown, extra, left] of [
+            [messages, {}, ['yes', 'next day']],
+            [[...messages].reverse(), newest, ['yes', 'are you there?', 'hello']],
+        ]) {
+            const place = placeAt(listView(shown, extra), 'yes');
+            // Every layout is read into messages of its own, with the same keys.
+            const later = listView(
+                shown.map((each) => ({ ...each })),
+                extra
+            );
+            expect(cellsOf(buildExportModel(later, { place })).map((c) => c.message.body)).toEqual(
+                left
+            );
+            expect(exportCounts(later, place)).toEqual([{ all: 4, fromPlace: left.length }]);
+        }
+    });
+
+    it('finds its start among other messages, and holds everything once that one has gone', () => {
+        const place = placeAt(listView(messages), 'yes');
+        const without = (body) => listView(messages.filter((each) => each.body !== body));
+        expect(exportCounts(without('hello'), place)).toEqual([{ all: 3, fromPlace: 2 }]);
+        const gone = without('yes');
+        expect(exportCounts(gone, place)).toEqual([{ all: 3, fromPlace: 3 }]);
+        expect(partwayOf(buildExportModel(gone, { place }))).toBeUndefined();
+    });
+
+    it('holds everything once the order is flipped, since the list starts again at its top', () => {
+        const place = placeAt(listView(messages), 'yes');
+        const flipped = listView([...messages].reverse(), {
+            settings: { groupGapSec: 120, order: 'newest' },
+        });
+        expect(exportCounts(flipped, place)).toEqual([{ all: 4, fromPlace: 4 }]);
+    });
+
+    it('copes with a place past the messages it was read among', () => {
+        const place = { messages, starts: [40] };
+        expect(exportCounts(listView([...messages]), place)).toEqual([{ all: 4, fromPlace: 4 }]);
+    });
+
+    it('names the day of a first message without a timestamp above it, and only there', () => {
+        const undated = [
+            message('1', 'T1', 'dated', { minutes: 0 }),
+            message('2', 'T1', 'undated'),
+            message('3', 'T1', 'same day', { minutes: 1 }),
+            message('4', 'T1', 'next day', { minutes: 60 * 24 }),
+        ];
+        const view = listView(undated);
+        expect(shape(buildExportModel(view, { place: placeAt(view, 'undated') }).rows)).toEqual([
+            `day:${dayHeading(undated[0].ts)}`,
+            ['undated'],
+            ['same day'],
+            `day:${dayHeading(undated[3].ts)}`,
+            ['next day'],
+        ]);
+    });
+
+    it('names no day above a first message that has none on screen either', () => {
+        const view = listView([
+            message('1', 'T1', 'undated'),
+            message('2', 'T1', 'undated too'),
+            message('3', 'T1', 'dated', { minutes: 0 }),
+        ]);
+        expect(shape(buildExportModel(view, { place: placeAt(view, 'undated too') }).rows)).toEqual(
+            [['undated too'], `day:${dayHeading(view.conversation.messages[2].ts)}`, ['dated']]
+        );
     });
 
     describe('with conversations side by side', () => {
@@ -367,19 +428,151 @@ describe("buildExportModel, from the reader's place on", () => {
             expect(exportCounts(view, place)[t1]).toEqual({ all: 3, fromPlace: 0 });
         });
 
-        it('names a day whose first message on screen has no date', () => {
+        it('keeps each free lane at its own place when the lanes change', () => {
+            const place = placeIn(boardView(both, 'free'), {
+                T1: 'one goes on',
+                T2: 'two next day',
+            });
+            // T1 has the latest message now, so the lanes swap places, and T3 joins them.
+            const later = boardView(
+                [
+                    ...both,
+                    message('8', 'T3', 'three opens', { minutes: 60 * 25 }),
+                    message('9', 'T1', 'one returns', { minutes: 60 * 26 }),
+                ],
+                'free'
+            );
+            expect(later.board.lanes.map((lane) => lane.label)).toEqual(['T1', 'T3', 'T2']);
+            // A conversation the reader has not seen before opens at its first message.
+            expect(exportCounts(later, place)).toEqual([
+                { all: 4, fromPlace: 3 },
+                { all: 1, fromPlace: 1 },
+                { all: 4, fromPlace: 2 },
+            ]);
+            expect(bodies(buildExportModel(later, { lane: 2, place }))).toEqual([
+                'two next day',
+                'two closes',
+            ]);
+        });
+
+        it('holds all of a free lane whose start has gone, and starts the others at theirs', () => {
+            const view = boardView(both, 'free');
+            const place = placeIn(view, { T1: 'one goes on', T2: 'two next day' });
+            const later = boardView(
+                both.filter((each) => each.body !== 'one goes on'),
+                'free'
+            );
+            const { t1, t2 } = lanesOf(later);
+            expect(exportCounts(later, place)[t1]).toEqual({ all: 2, fromPlace: 2 });
+            expect(exportCounts(later, place)[t2]).toEqual({ all: 4, fromPlace: 2 });
+        });
+
+        describe('linked, when another number of them fits', () => {
+            // By latest activity: T1, T2, T3. The row at 10 minutes opens with T3's message.
+            const three = [
+                message('1', 'T3', 'three opens', { minutes: 0 }),
+                message('2', 'T1', 'one opens', { minutes: 0 }),
+                message('3', 'T3', 'three closes', { minutes: 10 }),
+                message('4', 'T2', 'two opens', { minutes: 20 }),
+                message('5', 'T2', 'two closes', { minutes: 30 }),
+                message('6', 'T1', 'one closes', { minutes: 40 }),
+            ];
+            const rowOf = (view, body) => {
+                const { rows } = view.board;
+                const at = view.conversation.messages.findIndex((each) => each.body === body);
+                const start = rows.start[rows.of[at]];
+                return {
+                    messages: view.conversation.messages,
+                    starts: view.board.lanes.map(() => start),
+                };
+            };
+            const heldBy = (view, place) =>
+                buildExportModel(view, { place })
+                    .rows.filter((row) => row.kind === 'messages')
+                    .map((row) => row.cells.map((cell) => cell?.message.body ?? null));
+
+            it('goes on from the row at the top when its first message went with its lane', () => {
+                const place = rowOf(boardView(three), 'three closes');
+                const narrower = boardView(three, 'linked', {}, 2);
+                expect(narrower.board.lanes.map((lane) => lane.label)).toEqual(['T1', 'T2']);
+                expect(heldBy(narrower, place)).toEqual([
+                    [null, 'two opens'],
+                    [null, 'two closes'],
+                    ['one closes', null],
+                ]);
+            });
+
+            it('holds the whole of that row when a lane more begins it', () => {
+                const close = [
+                    message('1', 'T1', 'one opens', { minutes: 0 }),
+                    message('2', 'T2', 'two first', { minutes: 10 }),
+                    message('3', 'T1', 'one second', { minutes: 11 }),
+                    message('4', 'T1', 'one closes', { minutes: 40 }),
+                ];
+                const place = rowOf(boardView(close, 'linked', {}, 1), 'one second');
+                expect(heldBy(boardView(close), place)).toEqual([
+                    ['one second', 'two first'],
+                    ['one closes', null],
+                ]);
+            });
+        });
+
+        describe('at a message without a timestamp', () => {
+            // T2 is a day ahead, so the day of a message depends on which messages it is read among.
             const undated = [
                 message('1', 'T1', 'dated', { minutes: 0 }),
-                message('2', 'T2', 'undated', { author: 'Bob' }),
+                message('2', 'T1', 'undated'),
                 message('3', 'T1', 'same day', { minutes: 1 }),
+                message('4', 'T2', 'other day', { author: 'Bob', minutes: 60 * 24 }),
+                message('5', 'T1', 'undated again'),
+                message('6', 'T1', 'other day too', { minutes: 60 * 24 + 1 }),
             ];
-            const view = boardView(undated);
-            const start = view.conversation.messages.findIndex((m) => m.body === 'undated');
-            const place = { messages: view.conversation.messages, starts: [start, start] };
-            const model = buildExportModel(view, { place });
-            expect(model.rows.filter((row) => row.kind === 'day').map((row) => row.label)).toEqual([
-                dayHeading(undated[0].ts),
-            ]);
+            const first = dayHeading(undated[0].ts);
+            const second = dayHeading(undated[3].ts);
+            const at = (view, body) => placeAt(view, ...view.board.lanes.map(() => body));
+
+            it('names the day of linked lanes above the row, and only there', () => {
+                const view = boardView(undated);
+                const { t1 } = lanesOf(view);
+                const rows = (body) =>
+                    buildExportModel(view, { place: at(view, body) }).rows.map((row) =>
+                        row.kind === 'day' ? row.label : (row.cells[t1]?.message.body ?? null)
+                    );
+                expect(rows('undated')).toEqual([
+                    first,
+                    'undated',
+                    'same day',
+                    second,
+                    'undated again',
+                    'other day too',
+                ]);
+                expect(rows('undated again')).toEqual([second, 'undated again', 'other day too']);
+            });
+
+            it('names the day of a free lane, or of a lane on its own, from that lane', () => {
+                const view = boardView(undated, 'free');
+                const { t1 } = lanesOf(view);
+                const place = placeIn(view, { T1: 'undated', T2: 'other day' });
+                const days = buildExportModel(view, { place }).rows.map(
+                    (row) => row.cells[t1]?.day
+                );
+                expect(days.slice(0, 2)).toEqual([first, null]);
+
+                for (const scroll of ['free', 'linked']) {
+                    const board = boardView(undated, scroll);
+                    const { t1: lane } = lanesOf(board);
+                    const model = buildExportModel(board, {
+                        lane,
+                        place: at(board, 'undated again'),
+                    });
+                    expect(shape(model.rows)).toEqual([
+                        `day:${first}`,
+                        ['undated again'],
+                        `day:${second}`,
+                        ['other day too'],
+                    ]);
+                }
+            });
         });
     });
 });

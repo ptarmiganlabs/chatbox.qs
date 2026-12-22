@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, within } from '@testing-library/react';
 import supernova from '../../src/index';
 import { flushPromises } from '../fakes/engine';
-import { mountObject } from '../helpers/object-host';
+import { host, mountObject } from '../helpers/object-host';
 
 /**
  * An export that starts where the reader is, through the object itself: the place is read as the dialog
@@ -156,7 +156,57 @@ describe("an export from the reader's place, through the object", () => {
         expect(html).toContain('Starts partway: 3 newer messages were left out.');
     });
 
-    it('exports everything once a selection has replaced the messages, and stops asking', async () => {
+    it.each([
+        ['Oldest first', 'oldest', [1, 2, 3, 4], [5, 6, 7, 8]],
+        ['Newest first', 'newest', [8, 7, 6, 5], [4, 3, 2, 1]],
+    ])('keeps what was chosen when a new layout brings the same messages, %s', async (...args) => {
+        const [, order, above, left] = args;
+        const { element, choose, relayout } = await mount(layoutWith({ order }));
+        scrollPast(...above);
+        await choose('Export conversation…');
+        fireEvent.click(radio(element, 'From the first one on screen (4)'));
+        await relayout(layoutWith({ order }));
+        expect(radio(element, 'From the first one on screen (4)')).toBeChecked();
+        expect((await exportHtml(element)).numbers).toEqual(left);
+    });
+
+    it('asks when the dialog was opened while new rows were loading', async () => {
+        const { element, model, choose, relayout } = await mount();
+        scrollPast(1, 2, 3, 4);
+        // The layout holds two of the eight rows, so the object asks for the rest.
+        const layout = layoutWith();
+        const [page] = layout.qHyperCube.qDataPages;
+        page.qArea = { ...page.qArea, qHeight: 2 };
+        page.qMatrix = page.qMatrix.slice(0, 2);
+        let arrive;
+        model.getHyperCubeData.mockImplementationOnce(
+            (_path, [area]) =>
+                new Promise((resolve) => {
+                    const qMatrix = NUMBERS.map(row).slice(area.qTop, area.qTop + area.qHeight);
+                    arrive = () => resolve([{ qArea: area, qMatrix }]);
+                })
+        );
+        await relayout(layout);
+        await choose('Export conversation…');
+        expect(within(element).queryByRole('dialog')).toBeNull();
+        arrive();
+        await act(flushPromises);
+        fireEvent.click(radio(element, 'From the first one on screen (4)'));
+        expect((await exportHtml(element)).numbers).toEqual([5, 6, 7, 8]);
+    });
+
+    it('stops asking once the order is flipped, which starts the list again at its top', async () => {
+        const { element, choose } = await mount();
+        scrollPast(1, 2, 3, 4);
+        await choose('Export conversation…');
+        expect(asked(element)).not.toBeNull();
+        fireEvent.click(within(element).getByRole('button', { name: 'Show newest first' }));
+        await act(flushPromises);
+        expect(asked(element)).toBeNull();
+        expect((await exportHtml(element)).numbers).toEqual([...NUMBERS].reverse());
+    });
+
+    it('exports everything once a selection has removed the message to start at, and stops asking', async () => {
         const { element, choose, relayout } = await mount();
         scrollPast(1, 2, 3, 4);
         await choose('Export conversation…');
@@ -204,5 +254,26 @@ describe("an export from the reader's place, through the object", () => {
             fireEvent.click(radio(element, 'From the first one on screen in each (4)'));
             expect((await exportHtml(element)).numbers.toSorted()).toEqual([5, 6, 7, 8]);
         });
+
+        it.each(['free', 'linked'])(
+            'keeps its place in the one that still fits a narrower object, %s',
+            async (scroll) => {
+                const { element, choose, relayout } = await mount(
+                    layoutWith({ lanes: { show: true, scroll } })
+                );
+                scrollPast(1, 2, 3, 4);
+                await choose('Export conversation…');
+                expect(
+                    radio(element, 'From the first one on screen in each (4)')
+                ).not.toBeChecked();
+                // Only the size changes: T2 has the latest message, so it is the one that stays.
+                host.current.rect = { width: 300, height: 600 };
+                await relayout(host.current.layout);
+                // The question of which conversation went with the other one, and it had focus.
+                expect(radio(element, 'All 4')).toHaveFocus();
+                fireEvent.click(radio(element, 'From the first one on screen (2)'));
+                expect((await exportHtml(element)).numbers).toEqual([6, 8]);
+            }
+        );
     });
 });

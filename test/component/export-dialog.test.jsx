@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ExportDialog, { EXPORT_DEFAULTS, formatHint } from '../../src/ui/ExportDialog';
 import { applyCss, objectCss } from '../helpers/stylesheet';
 
@@ -76,6 +76,64 @@ describe('ExportDialog, how much to export', () => {
             expect(onExport.mock.calls[0][0]).toMatchObject({ lane, range: 'all' });
             unmount();
         }
+    });
+
+    describe('once new messages leave nothing to choose between', () => {
+        const partway = { lanes: null, counts: [COUNTS[0]] };
+        const atTop = { lanes: null, counts: [COUNTS[1]] };
+        /** Open the dialog partway, and hand back what gives it other messages. */
+        const openPartway = (props = partway) => {
+            const { rerender, onExport, onCancel } = open(props);
+            const show = (next) =>
+                rerender(<ExportDialog onExport={onExport} onCancel={onCancel} {...next} />);
+            return { show, onCancel };
+        };
+
+        it('moves focus from the choice that went to the first one left, so Escape still closes it', () => {
+            for (const name of ['All 1,214', 'From the first one on screen (86)']) {
+                const { show, onCancel } = openPartway();
+                radio(name).focus();
+                show(atTop);
+                expect(messages()).toBeNull();
+                expect(radio('PDF')).toHaveFocus();
+                fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+                expect(onCancel).toHaveBeenCalledTimes(1);
+                cleanup();
+            }
+        });
+
+        it('moves it to the conversations where there are several', () => {
+            const { show } = openPartway({ lanes: LANES, lane: 0, counts: COUNTS });
+            radio('From the first one on screen (86)').focus();
+            show({
+                lanes: LANES,
+                lane: 0,
+                counts: COUNTS.map(({ all }) => ({ all, fromPlace: all })),
+            });
+            expect(radio(/This one: Order 1042/)).toHaveFocus();
+        });
+
+        it('leaves focus where it is when it was not on that choice', () => {
+            const { show } = openPartway();
+            const cancel = screen.getByRole('button', { name: 'Cancel' });
+            cancel.focus();
+            show(atTop);
+            expect(cancel).toHaveFocus();
+        });
+
+        it('takes no focus from the rest of the page', () => {
+            const search = document.body.appendChild(document.createElement('input'));
+            const { show } = openPartway();
+            radio('From the first one on screen (86)').focus();
+            search.focus();
+            show(atTop);
+            expect(search).toHaveFocus();
+            search.blur();
+            show(partway);
+            show(atTop);
+            expect(document.body).toHaveFocus();
+            search.remove();
+        });
     });
 });
 
