@@ -19,7 +19,8 @@ showed through it. These now have a solid background:
 
 The background is white when the theme's text is dark, and near-black when it is light. In Sense Classic that
 is the white already behind the messages. A theme does not tell an extension what lies behind it, so with a
-custom theme over another colour, the day is a white or near-black band across the conversation.
+custom theme over another colour, the day is a white or near-black band across the conversation, and so is
+the heading of the details.
 
 ### Exports
 
@@ -39,8 +40,8 @@ bubbles were light, and the text on them could not be read.
 - **A theme with a solid background looks as it did**, on screen and in exports. Sense Horizon is one.
 - **The object itself is still see-through** where the theme says so. What lies behind it shows between the
   messages and behind the bar.
-- **The details beside the conversation**, in an object wide enough for them, are see-through too. No messages
-  lie behind them.
+- **The details beside the conversation**, in an object wide enough for them, are see-through too, below their
+  heading. No messages lie behind them.
 - **A PNG with Transparent background ticked** has no background, as before.
 
 There is no setting for this, and nothing to do after you upgrade.

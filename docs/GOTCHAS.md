@@ -981,8 +981,9 @@ sheet. It does say the text's colour, and that was chosen to be read there.
   it is written, so those themes look as they always did.
 - **Light or dark follows the surface** (`isDarkTheme`), never the background.
 
-In Sense Classic the surface is the white of Sense's own frame. Over another colour it cannot match, and
-the day heading is a white or near-black band. _Guard: `test/unit/theme-vars.test.js`, "a background that
-is see-through"; `test/guards/covering-surfaces.test.js`, which lists the rules that may use either;
+In Sense Classic the surface is the white of Sense's own frame. Over another colour it cannot match: the
+day heading is a white or near-black band there, and so is the heading of the details, which scroll under
+it. _Guard: `test/unit/theme-vars.test.js`, "a background that is see-through";
+`test/guards/covering-surfaces.test.js`, which lists the rules that may use either;
 `test/component/export-document.test.jsx`, "makes a pale or deep name readable on the page a see-through
 theme gets"; `test/unit/run-export.test.js`, "prints on paper of a colour"._
