@@ -11,6 +11,9 @@ import { join, relative, resolve } from 'node:path';
  * "//" inside a URL string, and a sink hidden behind one would go unseen. Source comments say "HTML
  * sink" rather than naming the property.
  *
+ * One string is let through, because it is a constant: the doctype of the frame that images are measured in,
+ * which a document only takes from a parser (GOTCHAS 65).
+ *
  * Ported from textview.qs test/guards/no-html-sinks.test.js at df84a5e; it also scans .jsx files and
  * knows React's own sink.
  */
@@ -28,7 +31,8 @@ const SINKS = [
     /\bsetHTMLUnsafe\b/,
     /\bparseFromString\b/,
     /\bsrcdoc\b/,
-    /\bdocument\s*\.\s*write(ln)?\s*\(/,
+    // Whatever the document is called.
+    /\.\s*write(ln)?\s*\((?!'<!DOCTYPE html>'\);)/,
     /\bnew\s+Function\s*\(/,
     /\beval\s*\(/,
 ];
@@ -97,6 +101,9 @@ describe('guard self-check', () => {
         ['frame.srcdoc = x;'],
         ['document.write(x);'],
         ['document . writeln(x);'],
+        ['frameDoc.write(x);'],
+        ["frameDoc.write('<!DOCTYPE html>' + x);"],
+        ["frameDoc.write('<!DOCTYPE html>', x);"],
         ['const f = new Function(code);'],
         ['eval(code);'],
     ])('flags %s', (sample) => {
@@ -106,6 +113,11 @@ describe('guard self-check', () => {
     it('sees a sink hidden after a URL on the same line', () => {
         // The reason comments are not stripped before scanning.
         expect(findSinks("const u = 'https://x'; el.innerHTML = y;")).toHaveLength(1);
+    });
+
+    it('lets the doctype of a frame through, and nothing written beside it', () => {
+        expect(findSinks("frameDoc.write('<!DOCTYPE html>');")).toEqual([]);
+        expect(findSinks("frameDoc.write('<!DOCTYPE html>'); frameDoc.write(x);")).toHaveLength(1);
     });
 
     it('does not flag textContent, attributes or look-alike identifiers', () => {

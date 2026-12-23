@@ -156,6 +156,17 @@ async function exportPdf(job) {
 }
 
 /**
+ * Read how tall an element is, in its own CSS pixels, which are the same whatever it is zoomed to.
+ *
+ * @param {?Element} element - The element.
+ * @returns {number} Its height, padding and border included; 0 when there is none.
+ */
+function heightOf(element) {
+    const style = element?.ownerDocument.defaultView.getComputedStyle(element);
+    return parseFloat(style?.height) || 0;
+}
+
+/**
  * Measure what a page of the export holds besides its rows.
  *
  * @param {Element} page - The page, drawn with every row.
@@ -163,25 +174,18 @@ async function exportPdf(job) {
  * @returns {{rows: Array<number>, title: number, head: number, footer: number}} Heights in CSS pixels.
  */
 function measure(page, titled) {
-    /**
-     * Measure an element's height.
-     *
-     * @param {?Element} element - The element.
-     * @returns {number} Its height in CSS pixels; 0 when there is none.
-     */
-    const height = (element) => element?.getBoundingClientRect().height ?? 0;
     const title = page.querySelector('.cx-title');
     const footer = page.querySelector('.cx-footer');
     const footerStyle = footer ? page.ownerDocument.defaultView.getComputedStyle(footer) : null;
     const footerSpace =
         (parseFloat(footerStyle?.marginTop) || 0) + (parseFloat(footerStyle?.paddingTop) || 0);
     return {
-        rows: [...page.querySelectorAll('.cx-board > tbody > tr')].map(height),
-        title: titled && title ? height(title) + 22 : 0,
-        head: height(page.querySelector('.cx-board > thead')),
+        rows: [...page.querySelectorAll('.cx-board > tbody > tr')].map(heightOf),
+        title: titled && title ? heightOf(title) + 22 : 0,
+        head: heightOf(page.querySelector('.cx-board > thead')),
         // On a slide the footer is pushed to the foot by an automatic margin, and its own padding is the
         // space above it; elsewhere the margin is the space.
-        footer: height(footer) + (footer?.closest('[data-shape="slides"]') ? 0 : footerSpace),
+        footer: heightOf(footer) + (footer?.closest('[data-shape="slides"]') ? 0 : footerSpace),
     };
 }
 
@@ -208,6 +212,7 @@ async function exportPng(job) {
         width: size.width,
         height: size.height ?? 1000,
         css: fontCss,
+        asImage: true,
     });
     try {
         const pageProps = {
@@ -251,11 +256,11 @@ async function exportPng(job) {
                 // slide shrinks to fit it, rather than being cut.
                 const sheetElement = page.querySelector('.cx-sheet');
                 const room = size.height - pads - heights.footer;
-                const fit = fitFactor(sheetElement?.getBoundingClientRect().height ?? 0, room);
+                const fit = fitFactor(heightOf(sheetElement), room);
                 if (fit < 1)
                     page = frame.render(createElement(ExportDocument, { ...partProps, fit }));
             } else {
-                height = Math.min(limit, Math.ceil(page.getBoundingClientRect().height));
+                height = Math.min(limit, Math.ceil(heightOf(page)));
             }
             images.push(await rasterize(page, { width: size.width, height, css, doc }));
         }

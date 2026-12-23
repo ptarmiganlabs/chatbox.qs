@@ -1002,3 +1002,47 @@ _Guard: `test/unit/theme-vars.test.js`, "a background that is see-through"; `tes
 `test/guards/covering-surfaces.test.js`, which lists the rules that may use either property;
 `test/component/export-document.test.jsx`, "makes a pale or deep name readable on the page a see-through
 theme gets"; `test/unit/run-export.test.js`, "prints on paper of a colour"._
+
+## 65. An image is not laid out like the frame it was measured in
+
+A PNG is laid out twice. First in a hidden frame, where its rows are measured and cut into images. Then in
+an SVG, which each page is copied into and which the browser lays out again to draw it. The first layout
+decided how tall an image is, the second what is in it, and they did not agree. The rows were drawn taller
+than they were measured, so an image ended before its conversation did. From 1.0.0 to 1.2.0, a tall image
+of 15 messages usually had the last one cut off, one of 30 had usually lost a message, and an export of 500
+short messages had lost 31. Nothing said so.
+
+Two things differ, and neither shows in the markup:
+
+- **The frame is in quirks mode.** It is an `about:blank` frame, which has no doctype. In quirks mode a table
+  does not take over the text size and line height around it, and the messages are in a table. They were
+  measured at the browser's own 16px and `normal`, and drawn at our 14px and 1.5. An SVG is always in
+  standards mode.
+- **The frame is laid out in the pixels of the reader's screen.** At 125%, which is common on Windows, Chrome
+  makes a 1px border 0.8px, and rounds a line with inline code in it to another height. An SVG image is laid
+  out at 100% on any screen.
+
+**The second one hides from an ordinary test.** puppeteer's `deviceScaleFactor` changes `devicePixelRatio` and
+no layout, so with it a doctype looked like the whole repair. Start Chrome with
+`--force-device-scale-factor=1.25` to see it.
+
+**Rule:** measure an image where it is laid out as it will be drawn, and do not count on it.
+
+- **The frame gets a doctype and `zoom: 1 / devicePixelRatio`** (`asImage` in `src/export/export-frame.js`).
+  Only a parser can take a document out of quirks mode, so the doctype is written with `document.write`:
+  `srcdoc` would load later. Images are then the same, pixel for pixel, from 25% to 500%.
+- **Not the zoom in Safari.** It lays out in CSS pixels on any screen, and it has a least text size. With the
+  zoom, conversations came out about a third too tall on a screen at 200%.
+- **Read heights from the computed style**, which gives an element's own pixels. `getBoundingClientRect` gives
+  the zoomed ones.
+- **In the copy, nothing may be taller than it was measured** (`src/export/rasterize.js`). Should the two
+  layouts ever differ again, a message runs a few pixels into the next one, and none is lost.
+
+**The frame a PDF is printed from is still in quirks mode, on purpose.** Its messages are 16px where a PNG
+and an HTML file have 14px, and PDFs have looked like that since 1.0.0. A doctype there is a change to how
+they look, not a tidy-up.
+
+_Guard: `test/unit/run-export.test.js`, "runExport as PNG", and "prints on paper of a colour" for the PDF;
+`test/guards/no-html-sinks.test.js`, which lets that doctype through and nothing beside it. jsdom lays nothing
+out, so no test can tell whether the two layouts agree. After a change to the export's styles, export a long
+conversation as one tall image, at 100% and at 125%: a complete image ends with the date it was exported._

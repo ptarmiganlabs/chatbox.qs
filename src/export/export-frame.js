@@ -4,7 +4,8 @@
  * An export is drawn away from the sheet: Sense's own stylesheets would otherwise reach it, a PDF is
  * printed from a document of its own, and an image is measured and cut from a layout that is not the
  * object's. The frame is a same-origin blank document, off screen, filled through the DOM — React renders
- * into it, and the stylesheet is a `<style>` element's text — so no string is ever parsed as markup.
+ * into it, and the stylesheet is a `<style>` element's text — so the only string ever parsed as markup is a
+ * constant: the doctype of a frame that images are measured in.
  */
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
@@ -13,6 +14,29 @@ import { EXPORT_CSS } from './export-styles';
 
 /** How long an export waits for fonts and pictures before it draws without them. */
 const SETTLE_MS = 8000;
+
+/**
+ * Make a blank frame lay an export out the way an image of it is laid out.
+ *
+ * An image is drawn from an SVG, which a browser lays out in standards mode and at 100%, whatever the
+ * screen. A blank frame does neither. Without a doctype, a table in it starts over from the browser's own
+ * text size and line height. And borders and lines of text are rounded to the pixels of the reader's screen,
+ * which Windows often scales to 125% or more. So rows were measured shorter than they were drawn, and a tall
+ * image ended before its last messages (GOTCHAS 65).
+ *
+ * @param {Document} frameDoc - The frame's document, with nothing in it yet.
+ * @param {Window} win - The frame's window.
+ * @returns {void}
+ */
+function layOutAsImage(frameDoc, win) {
+    frameDoc.open();
+    frameDoc.write('<!DOCTYPE html>');
+    frameDoc.close();
+    // Safari lays a page out in CSS pixels on any screen: there is nothing to undo, and it would enlarge text
+    // that a zoom makes this small.
+    if (win.navigator.vendor.startsWith('Apple')) return;
+    frameDoc.documentElement.style.zoom = String(1 / win.devicePixelRatio);
+}
 
 /**
  * Open a hidden frame and get it ready to draw into.
@@ -24,6 +48,7 @@ const SETTLE_MS = 8000;
  * @param {number} [options.height] - Its height.
  * @param {string} [options.title] - The frame document's title; the name a PDF is saved under by default.
  * @param {string} [options.css] - More style, after the export's own sheet.
+ * @param {boolean} [options.asImage] - Whether images are measured in it, and it is laid out as they are.
  * @returns {object} The frame: `doc`, `win`, `render(element)` (renders synchronously and answers the page
  *     element), `addCss(text)` and `close()`.
  */
@@ -33,6 +58,7 @@ export function openExportFrame({
     height = 900,
     title = '',
     css = '',
+    asImage = false,
 } = {}) {
     const frame = doc.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
@@ -55,6 +81,7 @@ export function openExportFrame({
         frame.remove();
         throw new Error('the browser would not open a frame to draw the export in');
     }
+    if (asImage) layOutAsImage(frameDoc, win);
     const html = frameDoc.documentElement;
     html.setAttribute('lang', doc.documentElement?.getAttribute('lang') || 'en');
     const head =
