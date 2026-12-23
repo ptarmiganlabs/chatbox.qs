@@ -19,7 +19,7 @@ towards the top left, with the names left behind. Export those conversations aga
 ## What it does not change
 
 - **Images made in Chrome or Edge** come out exactly as they did.
-- **PDF and HTML files** were right in Safari too.
+- **PDF and HTML files** never had this fault.
 - **Qlik Sense's own Download as...** makes its image in another way, and was not affected.
 
 There is no setting for this.
@@ -37,6 +37,10 @@ There is no setting for this.
 - Checked in the engine of Safari 27.2 (WebKit, on a Mac), **not in Safari itself, on an iPad or on an iPhone**.
   1.0.0, 1.1.1 and 1.2.0 all have the fault there. With the repair, 22 kinds of export with 3,966 messages came
   out right, and so did three large ones with 4,400.
+- PDF and HTML were checked in the same engine: three conversations with 116 messages, every bubble in its
+  place, large pictures included. A PDF of conversations side by side came out on portrait paper there,
+  shrunk to fit and without its right margin, and as it should on landscape paper. Whether Safari turns the
+  paper itself was not tried. If it does not, the page should say to choose landscape in the print dialog.
 - In Chrome, the images were compared pixel by pixel with those made before the repair: no difference. Edge has
   the same engine as Chrome and was not tried. Firefox was not tried either.
 - A picture inside a Markdown message is still a broken-image icon in a PNG, in every browser. PDF and HTML show
