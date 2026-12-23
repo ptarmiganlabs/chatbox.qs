@@ -62,8 +62,8 @@ export async function nebulaHooks() {
     };
 }
 
-/** Put the object on a sheet, over a cube with these rows. */
-export async function mountObject(supernova, { layout, rows, app = null }) {
+/** Put the object on a sheet, over a cube with these rows. `styles` is what the theme answers. */
+export async function mountObject(supernova, { layout, rows, app = null, styles = {} }) {
     const element = document.createElement('div');
     document.body.append(element);
     host.current = {
@@ -77,7 +77,11 @@ export async function mountObject(supernova, { layout, rows, app = null }) {
                 { qArea: area, qMatrix: rows.slice(area.qTop, area.qTop + area.qHeight) },
             ]),
         },
-        theme: { name: () => 'test', getStyle: () => undefined, getColorPickerColor: () => '#000' },
+        theme: {
+            name: () => 'test',
+            getStyle: (_base, _path, attribute) => styles[attribute],
+            getColorPickerColor: () => '#000',
+        },
         rect: { width: 900, height: 600 },
         selections: { isActive: () => host.current.selecting === true },
         interactions: { active: true, select: true },
@@ -96,6 +100,8 @@ export async function mountObject(supernova, { layout, rows, app = null }) {
     return {
         element,
         model: host.current.model,
+        /** Take the object off its sheet. */
+        unmount: view.unmount,
         /** Give the object a new layout, as a property change does. */
         relayout: async (next) => {
             host.current.layout = next;

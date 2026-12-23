@@ -5,7 +5,7 @@ _Requires Chatbox.qs 1.2.1 or later._
 ## What changed
 
 Some app themes give charts no background of their own. **Sense Classic**, which comes with Qlik Sense, is
-one: the white behind its objects is drawn by Qlik Sense. A custom theme is one too when its
+one: the white behind its objects is the sheet. A custom theme is one too when its
 `backgroundColor` is `transparent`, or a colour with some transparency such as `rgba(255, 255, 255, 0.1)`.
 
 In such a theme, whatever Chatbox.qs draws on top of the messages was see-through as well, and the messages
@@ -17,14 +17,22 @@ showed through it. These now have a solid background:
 - **The dialog of Export conversation…**.
 - **What the corner says**, such as **Copied 70 messages as text**.
 
-The background is white when the theme's text is dark, and near-black when it is light. In Sense Classic that
-is the white already behind the messages. A theme does not tell an extension what lies behind it, so with a
-custom theme over another colour, the day is a white or near-black band across the conversation, and so is
-the heading of the details.
+The background is the colour of the sheet, so it does not stand out: white in Sense Classic, or the colour
+the sheet has been given in its own settings. When the sheet's colour changes, the background changes with
+it.
+
+In two cases it is white instead, or near-black when the theme's text is light:
+
+- **The sheet has a background image.** No single colour matches one.
+- **The theme's text would be hard to read on the sheet's colour**, as Sense Classic's dark text is on dark
+  blue.
+
+The day is then a band across the conversation, and so is the heading of the details.
 
 ### Exports
 
-**Export conversation…** puts the messages on the same background:
+**Export conversation…** puts the messages on white, or on near-black when the theme's text is light. The
+colour of the sheet is not part of the file:
 
 - **A PNG has a background** unless **Transparent background** is ticked. Before, it had none in such a theme,
   ticked or not.
@@ -58,9 +66,8 @@ There is no setting for this, and nothing to do after you upgrade.
   takes the theme's colours. A sentence in the last one covers all three.
 - The rest is a repair, and may need no more than an entry in Troubleshooting for readers of an older version:
   messages show through the day and the dialogs in Sense Classic, and upgrading to 1.2.1 fixes it.
-- With Chatbox.qs 1.2.0 the fault was seen in Qlik Sense itself (client-managed, May 2026) with Sense Classic:
-  the day and the details. The dialog, the corner and the exports were seen in a test page only. So was
-  everything about custom themes and light text.
-- **Before publishing**, look at Sense Classic with the released version. When this was written, the repair had
-  been seen in the test page only. In Qlik Sense, its white had been put behind the days by hand, where it
-  covered the messages and blended in.
+- Seen in Qlik Sense itself (client-managed, May 2026) with Sense Classic: the fault in Chatbox.qs 1.2.0, and
+  the repair in a test build. There the day was right on a white sheet, on light blue, cream, dark blue and
+  black ones, and over an image, and the details, the dialog, the corner and a PNG were right on white and on
+  light blue.
+- Seen in a test page only: everything about custom themes and light text, and the names in an export.

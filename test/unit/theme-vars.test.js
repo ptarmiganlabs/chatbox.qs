@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { colorFromText } from '../../src/theme/color-parse';
 import { isDarkTheme, luminance, themeVars } from '../../src/ui/theme-vars';
 
@@ -130,6 +130,54 @@ describe('a background that is see-through', () => {
             expect(vars['--cqs-bg']).toBe(backgroundColor);
         }
         expect(themeVars(undefined)['--cqs-surface']).toBe('#ffffff');
+    });
+
+    describe('on a sheet', () => {
+        /** An element on a sheet with this background. */
+        const on = (background) => {
+            const sheet = document.createElement('div');
+            sheet.style.background = background;
+            document.body.append(sheet);
+            return sheet.appendChild(document.createElement('div'));
+        };
+        const surface = (styles, background) =>
+            themeVars(theme(styles), on(background))['--cqs-surface'];
+        afterEach(() => document.body.replaceChildren());
+
+        it('gives what covers messages the colour of the sheet, so that it does not stand out', () => {
+            const classic = { backgroundColor: 'transparent', color: '#595959' };
+            expect(surface(classic, '#ffffff')).toBe('rgba(255, 255, 255, 1)');
+            expect(surface(classic, '#cfe3f7')).toBe('rgba(207, 227, 247, 1)');
+            const night = { backgroundColor: 'transparent', color: '#fbfbfb' };
+            expect(surface(night, '#0b2447')).toBe('rgba(11, 36, 71, 1)');
+        });
+
+        it('lays a background that is partly see-through over the sheet', () => {
+            const tinted = { backgroundColor: 'rgba(0, 0, 0, 0.1)', color: '#404040' };
+            expect(surface(tinted, '#cfe3f7')).toBe('rgba(186, 204, 222, 1)');
+        });
+
+        it('stays white or near-black where the sheet would make its text hard to read', () => {
+            // The muted text is the faintest on a light sheet, and the text itself on a dark one.
+            const classic = { backgroundColor: 'transparent', color: '#595959' };
+            for (const sheet of ['#9db8d3', '#808080', '#0b2447', '#1e1e1e', '#000000']) {
+                expect(surface(classic, sheet), sheet).toBe('rgba(255, 255, 255, 1)');
+            }
+            const night = { backgroundColor: 'transparent', color: '#fbfbfb' };
+            expect(surface(night, '#cfe3f7')).toBe('rgba(30, 30, 30, 1)');
+        });
+
+        it('stays white or near-black over an image, which no one colour matches', () => {
+            const classic = { backgroundColor: 'transparent', color: '#595959' };
+            expect(surface(classic, '#cfe3f7 url(sheet.png)')).toBe('rgba(255, 255, 255, 1)');
+        });
+
+        it('changes nothing else, and nothing at all for a theme whose background covers', () => {
+            const { '--cqs-surface': _, ...rest } = themeVars(senseClassic, on('#cfe3f7'));
+            expect(themeVars(senseClassic)).toMatchObject(rest);
+            const horizon = theme({ backgroundColor: '#FFFFFF', color: '#404040' });
+            expect(themeVars(horizon, on('#cfe3f7'))).toEqual(themeVars(horizon));
+        });
     });
 });
 
