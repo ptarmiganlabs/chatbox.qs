@@ -1,3 +1,16 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#50, into the site's preview branch. Goran approved the pages on
+the preview on 2026-12-23. The v1.2 line only, apart from one corrected sentence in v1.0 and v1.1.
+Pages: Copying and exporting, under "Image and PDF exports": a new section, "Where the picture starts", with a
+picture, the list above it, and the paragraph on older story snapshots. "What it does not do" on the same page,
+in v1.0 and v1.1 too, where it said that these exports show the part on screen. Using Chatbox.qs, under "Long
+conversations". Conversations side by side, under "Everything else, across the lanes".
+Differences from the draft: no version gate and no "Before 1.2.0", because 1.2.0 is the first release of the
+v1.2 line. "If you have not scrolled" is left out, since it follows from the rest. Added: a link to
+Troubleshooting for an export that still starts at the top after an upgrade, and, on two pages, that a picture
+holds as many messages as it has room for, where they said that every message is drawn.
+-->
+
 # Qlik Sense's own image and PDF export starts at the first message on screen
 
 _Requires Chatbox.qs 1.2.0 or later._
