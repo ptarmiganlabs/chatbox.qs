@@ -1,3 +1,17 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#49, into the site's preview branch. Goran approved the page on
+the preview on 2026-12-23. The v1.2 line only.
+Page: Copying and exporting, under "Exporting the whole conversation": a new section "Where the export
+starts", the Messages group and a new picture in "The dialog", the note and the footer of an export that
+starts partway in "The title block", and a line in "What it does not do".
+Differences from the draft: no version gate and no "Before 1.2.0", because 1.2.0 is the first release of the
+v1.2 line. The draft says that the export holds every message once a selection has removed the message it
+would start at. With several conversations that is true only of the one that lost its message, so the page
+says that one is exported from its first message. Left out: that copying still takes every message, which the
+page says under "Copying the whole conversation". What the draft says about Qlik Sense's own export is in the
+draft on that export.
+-->
+
 # Export a conversation from the first message on screen
 
 _Requires Chatbox.qs 1.2.0 or later._
