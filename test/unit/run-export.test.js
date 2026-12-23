@@ -139,7 +139,121 @@ describe('runExport as PDF', () => {
         const notice = await runExport({ view: VIEW, choice: { format: 'pdf', lane: null } });
         expect(notice).toEqual({ level: 'info', text: 'Opened the print dialog for 2 messages' });
         expect(print).toHaveBeenCalledTimes(1);
-        const paper = document.querySelector('iframe').contentDocument.documentElement;
-        expect(paper.style.getPropertyValue('--cx-page-bg')).toBe('rgba(255, 255, 255, 1)');
+        const paper = document.querySelector('iframe').contentDocument;
+        expect(paper.documentElement.style.getPropertyValue('--cx-page-bg')).toBe(
+            'rgba(255, 255, 255, 1)'
+        );
+        // Laid out as it always was, not as an image is: its text would come out smaller (GOTCHAS 65).
+        expect(paper.compatMode).toBe('BackCompat');
+        expect(paper.documentElement.style.zoom || '').toBe('');
+    });
+});
+
+describe('runExport as PNG', () => {
+    /** What the frame's layout answers, as jsdom has none: a height for each kind of element. */
+    const HEIGHTS = {
+        'cx-page': '412.25px',
+        'cx-title': '50.3906px',
+        'cx-day-label': '16.5px',
+        'cx-msg': '87.3906px',
+        'cx-footer': '18px',
+    };
+    const RealImage = document.defaultView.Image;
+
+    /**
+     * Export VIEW as images, and catch each as it is drawn.
+     *
+     * @param {object} [options] - How, and on what screen.
+     * @param {string} [options.shape] - 'tall' or 'slides'.
+     * @param {object} [options.heights] - Heights that differ from HEIGHTS.
+     * @param {string} [options.vendor] - The browser's `navigator.vendor`.
+     * @param {number} [options.ratio] - Its `devicePixelRatio`.
+     * @returns {Promise<{notice: object, drawn: Array<{frame: object, svg: Document}>}>} The notice, and for
+     *     each image how the frame it was measured in is laid out, and what is drawn.
+     */
+    async function draw({ shape = 'tall', heights = {}, vendor = 'Google Inc.', ratio = 1 } = {}) {
+        const answers = { ...HEIGHTS, ...heights };
+        const drawn = [];
+        const open = document.body.appendChild.bind(document.body);
+        vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+            open(node);
+            const win = node.contentWindow;
+            if (win) {
+                win.devicePixelRatio = ratio;
+                Object.defineProperty(win.navigator, 'vendor', { value: vendor });
+                win.getComputedStyle = ({ classList }) => ({ height: answers[classList[0]] ?? '' });
+            }
+            return node;
+        });
+        document.defaultView.Image = class {
+            /** Takes the SVG, as an image does when it is given its address. */
+            set src(url) {
+                const { compatMode, documentElement } =
+                    document.querySelector('iframe').contentDocument;
+                const markup = decodeURIComponent(url.slice(url.indexOf(',') + 1));
+                drawn.push({
+                    frame: { compatMode, zoom: documentElement.style.zoom || '' },
+                    svg: new DOMParser().parseFromString(markup, 'image/svg+xml'),
+                });
+                queueMicrotask(() => this.onload());
+            }
+        };
+        const choice = { format: 'png', shape, lane: null, title: true };
+        return { notice: await runExport({ view: VIEW, choice }), drawn };
+    }
+
+    beforeEach(() => {
+        catchSaves();
+        globalThis.fetch = vi.fn(async () => ({ ok: false }));
+        const canvas = document.defaultView.HTMLCanvasElement.prototype;
+        vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage: vi.fn() });
+        vi.spyOn(canvas, 'toBlob').mockImplementation((done) => done(new Blob(['png'])));
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        document.defaultView.Image = RealImage;
+    });
+
+    it('measures in a frame laid out as an image is, whatever the screen', async () => {
+        const { notice, drawn } = await draw({ ratio: 1.25 });
+        expect(notice).toEqual({ level: 'info', text: 'Saved 2 messages as an image' });
+        expect(drawn.map(({ frame }) => frame)).toEqual([
+            { compatMode: 'CSS1Compat', zoom: '0.8' },
+        ]);
+    });
+
+    it('does not zoom the frame in Safari, where the screen changes no layout', async () => {
+        const { drawn } = await draw({ vendor: 'Apple Computer, Inc.', ratio: 2 });
+        expect(drawn.map(({ frame }) => frame)).toEqual([{ compatMode: 'CSS1Compat', zoom: '' }]);
+    });
+
+    it('lets nothing be taller than it was measured, so no message is pushed off the end', async () => {
+        const [{ svg }] = (await draw()).drawn;
+        /** Reads the most height the image gives to each element of a class. */
+        const most = (name) =>
+            [...svg.querySelectorAll(`.${name}`)].map((element) => element.style.maxHeight);
+        // Half a 64th of a pixel more than was read, which the browser rounds back to what it measured.
+        expect(most('cx-title')).toEqual(['50.3984125px']);
+        expect(most('cx-day-label')).toEqual(['16.5078125px']);
+        expect(most('cx-msg')).toEqual(['87.3984125px', '87.3984125px']);
+        expect(most('cx-footer')).toEqual(['18.0078125px']);
+        // The page covers the whole image, whose height is a whole number of pixels.
+        expect(svg.querySelector('foreignObject').getAttribute('height')).toBe('413');
+        expect(svg.querySelector('.cx-page').style.minHeight).toBe('413px');
+    });
+
+    // An element's box is given in the pixels of the zoomed frame, which are not the image's.
+    it('cuts a conversation into images by its own pixels, not by those of the screen', async () => {
+        const { notice, drawn } = await draw({ heights: { 'cx-row': '9000px' } });
+        expect(notice.text).toBe('Saved 2 messages as 2 images in a zip');
+        expect(drawn.map(({ svg }) => svg.querySelectorAll('.cx-msg').length)).toEqual([1, 1]);
+    });
+
+    it('shrinks a slide by its own pixels too', async () => {
+        const { drawn } = await draw({ shape: 'slides', heights: { 'cx-sheet': '908px' } });
+        // The slide has 454 of its 540 pixels for the conversation: the rest is padding and the footer.
+        expect(drawn[0].svg.querySelector('.cx-sheet').getAttribute('style')).toMatch(
+            /zoom: 0\.5;/
+        );
     });
 });

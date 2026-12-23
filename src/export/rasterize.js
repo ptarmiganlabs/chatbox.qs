@@ -12,6 +12,10 @@ import { IMAGE_SCALE } from './png-parts';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
 
+/** What adds to a page's height: everything above and below the table, and everything in its cells. */
+const STACKED =
+    '.cx-page > :not(.cx-sheet), .cx-sheet > :not(.cx-board), .cx-board > * > tr > * > *';
+
 /**
  * Wait for the next frame, so an image's fonts have been through a layout before it is drawn.
  *
@@ -29,6 +33,32 @@ function nextFrame(win) {
             resolve();
         });
     });
+}
+
+/**
+ * Copy a page so that it comes out no taller than it was measured.
+ *
+ * The browser lays the copy out anew, and the image ends where the measured page did. So no message may take
+ * more room than it was measured at. If one comes out taller after all, say because a browser extension
+ * changed the font in the frame, it runs a little into the next message, and does not push the last ones off
+ * the end of the image.
+ *
+ * @param {Element} page - The export's page element, laid out in its frame.
+ * @param {number} height - The image's height in CSS pixels, which the page's background fills.
+ * @returns {Element} The copy.
+ */
+function copyAsMeasured(page, height) {
+    const { defaultView } = page.ownerDocument;
+    const copy = page.cloneNode(true);
+    const copies = copy.querySelectorAll(STACKED);
+    page.querySelectorAll(STACKED).forEach((element, index) => {
+        // Chrome keeps lengths in 64ths of a pixel, rounded down, and writes them with fewer decimals than
+        // that takes. With half a 64th more, it reads the same length back.
+        const measured = parseFloat(defaultView.getComputedStyle(element).height);
+        copies[index].style.maxHeight = `${measured + 1 / 128}px`;
+    });
+    copy.style.minHeight = `${height}px`;
+    return copy;
 }
 
 /**
@@ -61,7 +91,7 @@ export function pageSvg(page, { width, height, css, scale = IMAGE_SCALE }) {
     const style = doc.createElementNS(XHTML_NS, 'style');
     style.textContent = css;
     holder.appendChild(style);
-    holder.appendChild(page.cloneNode(true));
+    holder.appendChild(copyAsMeasured(page, height));
     object.appendChild(holder);
     svg.appendChild(object);
     return new XMLSerializer().serializeToString(svg);
