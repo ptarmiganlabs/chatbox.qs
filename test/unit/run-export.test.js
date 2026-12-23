@@ -159,11 +159,13 @@ describe('runExport as PNG', () => {
         'cx-footer': '18px',
     };
     const RealImage = document.defaultView.Image;
+    let drawImage;
 
     /**
-     * Export VIEW as images, and catch each as it is drawn.
+     * Export a conversation as images, and catch each as it is drawn.
      *
-     * @param {object} [options] - How, and on what screen.
+     * @param {object} [options] - What, how, and on what screen.
+     * @param {object} [options.view] - The conversation.
      * @param {string} [options.shape] - 'tall' or 'slides'.
      * @param {object} [options.heights] - Heights that differ from HEIGHTS.
      * @param {string} [options.vendor] - The browser's `navigator.vendor`.
@@ -171,7 +173,13 @@ describe('runExport as PNG', () => {
      * @returns {Promise<{notice: object, drawn: Array<{frame: object, svg: Document}>}>} The notice, and for
      *     each image how the frame it was measured in is laid out, and what is drawn.
      */
-    async function draw({ shape = 'tall', heights = {}, vendor = 'Google Inc.', ratio = 1 } = {}) {
+    async function draw({
+        view = VIEW,
+        shape = 'tall',
+        heights = {},
+        vendor = 'Google Inc.',
+        ratio = 1,
+    } = {}) {
         const answers = { ...HEIGHTS, ...heights };
         const drawn = [];
         const open = document.body.appendChild.bind(document.body);
@@ -199,14 +207,15 @@ describe('runExport as PNG', () => {
             }
         };
         const choice = { format: 'png', shape, lane: null, title: true };
-        return { notice: await runExport({ view: VIEW, choice }), drawn };
+        return { notice: await runExport({ view, choice }), drawn };
     }
 
     beforeEach(() => {
         catchSaves();
         globalThis.fetch = vi.fn(async () => ({ ok: false }));
         const canvas = document.defaultView.HTMLCanvasElement.prototype;
-        vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage: vi.fn() });
+        drawImage = vi.fn();
+        vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage });
         vi.spyOn(canvas, 'toBlob').mockImplementation((done) => done(new Blob(['png'])));
     });
     afterEach(() => {
@@ -240,6 +249,25 @@ describe('runExport as PNG', () => {
         // The page covers the whole image, whose height is a whole number of pixels.
         expect(svg.querySelector('foreignObject').getAttribute('height')).toBe('413');
         expect(svg.querySelector('.cx-page').style.minHeight).toBe('413px');
+    });
+
+    it('is enlarged by the canvas, since Safari leaves an SVG’s own scale out for every bubble', async () => {
+        const [{ svg }] = (await draw()).drawn;
+        const { width, height, viewBox } = svg.documentElement.attributes;
+        expect([width.value, height.value, viewBox.value]).toEqual(['676', '413', '0 0 676 413']);
+        expect(drawImage.mock.calls.map(([, ...box]) => box)).toEqual([[0, 0, 1352, 826]]);
+    });
+
+    it('waits for every picture in it, since Safari would leave a large one out', async () => {
+        const picture = 'data:image/png;base64,iVBORw0KGgo=';
+        const messages = [
+            message('1', 'Hello', { author: { ...ada, avatarUrl: picture } }),
+            message('2', `![A chart](https://example.com/chart.png)`, { bodyFormat: 'markdown' }),
+        ];
+        const view = { ...VIEW, conversation: { ...VIEW.conversation, messages } };
+        const [{ svg }] = (await draw({ view })).drawn;
+        const pictures = [...svg.querySelectorAll('img')];
+        expect(pictures.map((each) => each.getAttribute('decoding'))).toEqual(['sync', 'sync']);
     });
 
     // An element's box is given in the pixels of the zoomed frame, which are not the image's.

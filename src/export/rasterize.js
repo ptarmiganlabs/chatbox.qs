@@ -62,21 +62,24 @@ function copyAsMeasured(page, height) {
 }
 
 /**
- * Write a page element as an SVG document.
+ * Write a page element as an SVG document of the same size.
+ *
+ * It is not enlarged here: the canvas does that when it draws it. Safari leaves an SVG's own scale out for every
+ * element in it that is positioned or see-through, and drew the bubbles at half their size, away from their
+ * names (GOTCHAS 66).
  *
  * @param {Element} page - The export's page element, laid out in its frame.
  * @param {object} options - How.
  * @param {number} options.width - The image's width in CSS pixels.
  * @param {number} options.height - Its height.
  * @param {string} options.css - Every style the page needs, fonts included.
- * @param {number} [options.scale] - Device pixels per CSS pixel.
  * @returns {string} The SVG.
  */
-export function pageSvg(page, { width, height, css, scale = IMAGE_SCALE }) {
+export function pageSvg(page, { width, height, css }) {
     const doc = page.ownerDocument;
     const svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('width', String(Math.round(width * scale)));
-    svg.setAttribute('height', String(Math.round(height * scale)));
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const object = doc.createElementNS(SVG_NS, 'foreignObject');
     object.setAttribute('x', '0');
@@ -91,7 +94,10 @@ export function pageSvg(page, { width, height, css, scale = IMAGE_SCALE }) {
     const style = doc.createElementNS(XHTML_NS, 'style');
     style.textContent = css;
     holder.appendChild(style);
-    holder.appendChild(copyAsMeasured(page, height));
+    const copy = copyAsMeasured(page, height);
+    // Safari decodes a large picture in the background and leaves it out until that is done. This is drawn once.
+    copy.querySelectorAll('img').forEach((picture) => picture.setAttribute('decoding', 'sync'));
+    holder.appendChild(copy);
     object.appendChild(holder);
     svg.appendChild(object);
     return new XMLSerializer().serializeToString(svg);
@@ -114,7 +120,7 @@ export async function rasterize(
     page,
     { width, height, css, scale = IMAGE_SCALE, doc = globalThis.document }
 ) {
-    const markup = pageSvg(page, { width, height, css, scale });
+    const markup = pageSvg(page, { width, height, css });
     const win = doc.defaultView ?? globalThis;
     const image = new win.Image();
     image.decoding = 'sync';

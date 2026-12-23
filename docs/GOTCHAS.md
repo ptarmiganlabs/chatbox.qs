@@ -1046,3 +1046,34 @@ _Guard: `test/unit/run-export.test.js`, "runExport as PNG", and "prints on paper
 `test/guards/no-html-sinks.test.js`, which lets that doctype through and nothing beside it. jsdom lays nothing
 out, so no test can tell whether the two layouts agree. After a change to the export's styles, export a long
 conversation as one tall image, at 100% and at 125%: a complete image ends with the date it was exported._
+
+## 66. Safari loses an SVG's scale, and does not wait for its pictures
+
+A PNG is the page in an SVG's `foreignObject`, drawn onto a canvas at twice its size. Until this was repaired,
+the SVG did the enlarging: its `width` and `height` were twice those of its `viewBox`. In Safari, names,
+initials and day headings then came out right, and every bubble at half its size and half as far from the
+corner: over the title, over the day heading, away from its name. All of 1.0.0 to 1.2.0 did this.
+
+WebKit gives some elements a layer of their own, and paints a layer without the transforms of the SVG around
+it. The scale of a `viewBox` is one of those
+([WebKit bug 23113](https://bugs.webkit.org/show_bug.cgi?id=23113), open since 2009). Tried one by one, an
+element loses the scale with `position: relative` or `absolute`, an `opacity` below 1, a `transform`, a `filter`
+or a `clip-path`. Our bubbles are `position: relative`, and faded messages have an `opacity`.
+
+**The pictures had a fault of their own.** WebKit decodes a large picture in the background, and leaves it out
+of what it paints until that is done. A page is then painted again. An image is drawn onto a canvas once. With
+twenty profile pictures of 400 KB each, 26 of the 360 in a set of exports were there. Pictures of a few KB were
+there every time, which hides it.
+
+**Rule:** draw onto a canvas from an SVG that has no scale of its own, and have its pictures decoded first.
+
+- **The SVG is as large as its `viewBox`, and `drawImage` enlarges it** (`src/export/rasterize.js`). A canvas's
+  scale reaches every layer, and the text is as sharp: it is still drawn as text, not as pixels made larger.
+  Chrome's images are the same as they were, pixel for pixel.
+- **Every `<img>` in the copy gets `decoding="sync"`**, there and not in the export's own markup, so a PDF and an
+  HTML file stay as they are.
+
+_Guard: `test/unit/run-export.test.js`, "is enlarged by the canvas, since Safari leaves an SVG’s own scale out for
+every bubble" and "waits for every picture in it, since Safari would leave a large one out". jsdom draws nothing,
+so neither has seen an image. After a change to how an image is drawn, look at a PNG from Safari. A `WKWebView` in
+a small Swift program on a Mac has the same engine, and can load a test page._
