@@ -1,3 +1,13 @@
+<!--
+Not published. Goran decided on 2026-12-23 that this one is not worth a place on the site.
+Why: no page of the site mentions footnotes, in any version line. The change shipped in 1.2.0, not in 1.1.2 as
+the draft assumed, and 1.2.0 is the first release of the v1.2 line, so a page there would have no older
+behaviour to set it against. An exported conversation now shows what the sheet shows, which leaves a reader
+nothing to know or do.
+If footnotes are ever described on the site, "What it does not change" below has what they do, checked on
+2026-12-22.
+-->
+
 # An exported conversation no longer adds a "Footnotes" heading
 
 _Requires Chatbox.qs 1.1.2 or later._
