@@ -31,7 +31,12 @@ const VIEW = {
     board: null,
     settings: {},
     layout: { title: 'Support <chats>' },
-    exportTheme: { '--cqs-bg': '#ffffff', '--cqs-font-family': "'QlikView Sans', sans-serif" },
+    // As a theme with a see-through background gives them, Sense Classic for one (GOTCHAS 64).
+    exportTheme: {
+        '--cqs-bg': 'transparent',
+        '--cqs-surface': 'rgba(255, 255, 255, 1)',
+        '--cqs-font-family': "'QlikView Sans', sans-serif",
+    },
 };
 
 /** Catch what is saved: the file's name and its content. */
@@ -110,5 +115,31 @@ describe('runExport as HTML', () => {
             text: 'The export did not work: no object URLs here',
         });
         expect(document.querySelectorAll('iframe')).toHaveLength(0);
+    });
+});
+
+describe('runExport as PDF', () => {
+    beforeEach(() => {
+        globalThis.fetch = vi.fn(async () => ({ ok: false }));
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        document.querySelectorAll('iframe').forEach((frame) => frame.remove());
+    });
+
+    it('prints on paper of a colour, whatever the theme’s background is', async () => {
+        // jsdom cannot print: stand in for the frame's window, which is all this needs of it.
+        const print = vi.fn();
+        const open = document.body.appendChild.bind(document.body);
+        vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+            open(node);
+            if (node.contentWindow) Object.assign(node.contentWindow, { print, focus: vi.fn() });
+            return node;
+        });
+        const notice = await runExport({ view: VIEW, choice: { format: 'pdf', lane: null } });
+        expect(notice).toEqual({ level: 'info', text: 'Opened the print dialog for 2 messages' });
+        expect(print).toHaveBeenCalledTimes(1);
+        const paper = document.querySelector('iframe').contentDocument.documentElement;
+        expect(paper.style.getPropertyValue('--cx-page-bg')).toBe('rgba(255, 255, 255, 1)');
     });
 });

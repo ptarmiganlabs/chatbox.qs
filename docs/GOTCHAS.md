@@ -952,3 +952,37 @@ picture. Look at real ones before changing those styles: at the object's size, t
 down and at the end, on screen and printed. _Guard: `test/unit/snapshot.test.js`, "where the reader was, in
 a snapshot"; `test/component/conversation-list.test.jsx`; `test/component/export-from-place.test.jsx`,
 "Sense's own export, from the reader's place"._
+
+## 64. A theme's background can be see-through, and nothing says what is behind it
+
+`theme.getStyle('', '', 'backgroundColor')` answers what the theme wrote. In Sense Classic, which comes
+with Sense, that is `transparent`: the white you see there is a frame Sense draws behind every object.
+nebula's own themes, which the development page uses, answer the same.
+
+We gave that colour to everything we painted. So in Sense Classic the messages showed through the day
+heading they scroll under, through the details and the export dialog opened over them, and through the
+notices (#153). A PNG had no background, whether **Transparent background** was ticked or not. The details
+had been like that since 0.2.0: jsdom draws nothing, so no test could show it.
+
+Light or dark went wrong with it. `luminance` cannot read `transparent` and takes it for white, so a theme
+with light text got it on light bubbles. A theme that writes a faint shadow, `rgba(0, 0, 0, 0.05)`, was
+taken for black.
+
+A theme does not say what lies behind an object: Qlik documents a background for charts and none for the
+sheet. It does say the text's colour, and that was chosen to be read there.
+
+**Rule:** there are two properties, and which one to use depends on what is underneath.
+
+- **`--cqs-bg`** is the theme's background as it is written, for what lies on the sheet: the object, the
+  pane beside the messages, the fields on the bar.
+- **`--cqs-surface`** is never see-through, for whatever messages scroll under or opens over them, and for
+  the page of an export, which has no sheet behind it. It is the background laid over white, or over
+  near-black when the theme's text is too light to read on white. A background that covers is passed on as
+  it is written, so those themes look as they always did.
+- **Light or dark follows the surface** (`isDarkTheme`), never the background.
+
+In Sense Classic the surface is the white of Sense's own frame. Over another colour it cannot match, and
+the day heading is a white or near-black band. _Guard: `test/unit/theme-vars.test.js`, "a background that
+is see-through"; `test/guards/covering-surfaces.test.js`, which lists the rules that may use either;
+`test/component/export-document.test.jsx`, "makes a pale or deep name readable on the page a see-through
+theme gets"; `test/unit/run-export.test.js`, "prints on paper of a colour"._

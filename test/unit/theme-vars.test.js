@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { colorFromText } from '../../src/theme/color-parse';
 import { isDarkTheme, luminance, themeVars } from '../../src/ui/theme-vars';
 
 /** A stardust theme that resolves the given attributes on every style path. */
@@ -54,6 +55,81 @@ describe('isDarkTheme', () => {
         const light = theme({ backgroundColor: '#fafafa' });
         expect(isDarkTheme(light)).toBe(false);
         expect(themeVars(light)['--cqs-bubble-bg']).toBe('#f2f2f2');
+    });
+});
+
+describe('a background that is see-through', () => {
+    // What two themes answer: Sense Classic (Qlik Sense May 2026), and nebula's own dark one.
+    const senseClassic = theme({ backgroundColor: 'transparent', color: '#595959' });
+    const nebulaDark = theme({ backgroundColor: 'transparent', color: '#fbfbfb' });
+
+    it('is left to the object, and never given to what lies on top of messages', () => {
+        const vars = themeVars(senseClassic);
+        expect(vars['--cqs-bg']).toBe('transparent');
+        expect(vars['--cqs-surface']).toBe('rgba(255, 255, 255, 1)');
+    });
+
+    it('is dark behind light text, and so is everything else that follows the theme', () => {
+        const vars = themeVars(nebulaDark);
+        expect(vars['--cqs-surface']).toBe('rgba(30, 30, 30, 1)');
+        expect(isDarkTheme(nebulaDark)).toBe(true);
+        expect(vars['--cqs-bubble-bg']).toBe('#2f3236');
+        expect(vars['--cqs-muted']).toBe('#a8a8a8');
+        expect(isDarkTheme(senseClassic)).toBe(false);
+        expect(themeVars(senseClassic)['--cqs-bubble-bg']).toBe('#f2f2f2');
+    });
+
+    it('is laid over white or near-black when it is only partly see-through', () => {
+        // A faint shadow over a light sheet was read as black, and a faint light over a dark one as white.
+        const tinted = theme({ backgroundColor: 'rgba(0, 0, 0, 0.1)', color: '#404040' });
+        expect(themeVars(tinted)['--cqs-surface']).toBe('rgba(230, 230, 230, 1)');
+        expect(isDarkTheme(tinted)).toBe(false);
+        const glass = theme({ backgroundColor: 'rgba(255, 255, 255, 0.1)', color: '#f0f0f0' });
+        expect(themeVars(glass)['--cqs-surface']).toBe('rgba(53, 53, 53, 1)');
+        expect(isDarkTheme(glass)).toBe(true);
+    });
+
+    it('covers however the theme writes it', () => {
+        for (const backgroundColor of [
+            'transparent',
+            ' Transparent ',
+            '#0000',
+            '#ffffff00',
+            '#1e1e1e80',
+            'rgba(255, 255, 255, 0)',
+            'rgb(0 0 0 / 50%)',
+            'hsla(210, 40%, 30%, 0.3)',
+            'ARGB(0, 255, 255, 255)',
+        ]) {
+            for (const color of ['#404040', '#f0f0f0', undefined]) {
+                const surface = themeVars(theme({ backgroundColor, color }))['--cqs-surface'];
+                expect(colorFromText(surface)?.a, `${backgroundColor} under ${color}`).toBe(1);
+            }
+        }
+    });
+
+    it('is white under a text it cannot judge, and under one that can be read on white', () => {
+        for (const color of [undefined, 'var(--text)', 42, '#000000', '#595959', '#808080']) {
+            const vars = themeVars(theme({ backgroundColor: 'transparent', color }));
+            expect(vars['--cqs-surface'], String(color)).toBe('rgba(255, 255, 255, 1)');
+        }
+    });
+
+    it('changes nothing for a theme whose background covers', () => {
+        for (const backgroundColor of [
+            '#FFFFFF',
+            '#1e1e1e',
+            'rgb(250, 246, 238)',
+            'rgba(30, 30, 30, 1)',
+            'midnightblue',
+            // Not read as a colour here, but one the browser may know: passed on as it is.
+            'oklch(30% 0.02 250)',
+        ]) {
+            const vars = themeVars(theme({ backgroundColor, color: '#f0f0f0' }));
+            expect(vars['--cqs-surface']).toBe(backgroundColor);
+            expect(vars['--cqs-bg']).toBe(backgroundColor);
+        }
+        expect(themeVars(undefined)['--cqs-surface']).toBe('#ffffff');
     });
 });
 

@@ -8,9 +8,9 @@
  *
  * Note the API surface is narrower than some documentation suggests: there is
  * no `theme.validateColor` and no `isDark()`. Light/dark is derived here from
- * the resolved background's relative luminance.
+ * the relative luminance of the resolved background, made opaque.
  */
-import { colorFromText, relativeLuminance } from '../theme/color-parse';
+import { colorFromText, cssColor, mixColors, relativeLuminance } from '../theme/color-parse';
 
 /** Fallbacks used when the theme resolves nothing. */
 const DEFAULTS = {
@@ -20,6 +20,13 @@ const DEFAULTS = {
     border: '#d9d9d9',
     bubble: '#f2f2f2',
 };
+
+/** What goes behind a see-through background: white under dark text, near-black under light text. */
+const WHITE = Object.freeze({ r: 255, g: 255, b: 255, a: 1 });
+const NEAR_BLACK = Object.freeze({ r: 30, g: 30, b: 30, a: 1 });
+
+/** The luminance above which a text is too light to read on white: less than 3:1, WCAG's for large text. */
+const LIGHT_TEXT = 0.3;
 
 /**
  * Read a style value from the theme, walking progressively broader fallbacks.
@@ -61,16 +68,39 @@ export function luminance(color) {
 }
 
 /**
+ * Work out the theme's background as a colour that covers what is behind it.
+ *
+ * A theme's background can be see-through: Sense Classic's is `transparent`, and so is nebula's own
+ * (GOTCHAS 64). Nothing in a theme says what is behind the object then, but its text was chosen to be read
+ * there. So white goes behind a dark text and near-black behind a light one, and a background that is only
+ * partly see-through is laid over that.
+ *
+ * @param {object} [theme] - The stardust theme object.
+ * @returns {string} The colour; the theme's own background, as it is written, when that covers or cannot be
+ *     read as a colour.
+ */
+function opaqueBackground(theme) {
+    const background = resolveStyle(theme, 'backgroundColor') || DEFAULTS.background;
+    // `colorFromText` leaves this name out: for a participant's or a category's colour it is no answer.
+    const none = String(background).trim().toLowerCase() === 'transparent';
+    const color = none ? { ...WHITE, a: 0 } : colorFromText(background);
+    if (color === null || color.a === 1) return background;
+    const text = colorFromText(resolveStyle(theme, 'color'));
+    const behind = text !== null && relativeLuminance(text) > LIGHT_TEXT ? NEAR_BLACK : WHITE;
+    return cssColor(mixColors(behind, color, color.a));
+}
+
+/**
  * Decide whether the theme puts objects on a dark background.
  *
  * The one place the light/dark threshold lives: the custom properties below and the highlight
  * colours both follow it.
  *
  * @param {object} [theme] - The stardust theme object.
- * @returns {boolean} True when the resolved background is dark.
+ * @returns {boolean} True when the resolved background, made opaque, is dark.
  */
 export function isDarkTheme(theme) {
-    return luminance(resolveStyle(theme, 'backgroundColor') || DEFAULTS.background) < 0.4;
+    return luminance(opaqueBackground(theme)) < 0.4;
 }
 
 /**
@@ -89,7 +119,10 @@ export function themeVars(theme) {
         "'QlikView Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
 
     return {
+        // The object's own background, see-through when the theme's is.
         '--cqs-bg': background,
+        // For what lies on top of messages, and for the page of an export: never see-through.
+        '--cqs-surface': opaqueBackground(theme),
         '--cqs-text': text,
         '--cqs-muted': isDark ? '#a8a8a8' : DEFAULTS.muted,
         '--cqs-border': isDark ? '#4a4a4a' : DEFAULTS.border,

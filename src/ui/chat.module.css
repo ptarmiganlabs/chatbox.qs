@@ -8,6 +8,10 @@
  *
  * Colours come from custom properties written by theme-vars.js, with literal
  * fallbacks so the extension still renders if the theme resolves nothing.
+ *
+ * --cqs-bg may be see-through, as the theme's background is in Sense Classic.
+ * Whatever messages scroll under, or opens over them, takes --cqs-surface,
+ * which never is (GOTCHAS 64).
  */
 
 /* Density scale. Comfortable is the baseline; the other two tighten spacing and
@@ -147,7 +151,7 @@
     inset: 0;
     z-index: 2;
     overflow-y: auto;
-    background: var(--cqs-bg, #fff);
+    background: var(--cqs-surface, #fff);
     box-shadow: 0 0 0 1px var(--cqs-border, #d9d9d9);
 }
 
@@ -168,7 +172,7 @@
     border-bottom: 1px solid var(--cqs-border, #d9d9d9);
     position: sticky;
     top: 0;
-    background: var(--cqs-bg, #fff);
+    background: var(--cqs-surface, #fff);
 }
 
 .detailTitle {
@@ -549,7 +553,7 @@
     color: var(--cqs-muted, #6c6c6c);
     /* GroupedVirtuoso positions the group header itself; the background keeps
        messages from showing through as they scroll underneath it. */
-    background: var(--cqs-bg, #ffffff);
+    background: var(--cqs-surface, #ffffff);
     border-bottom: 1px solid var(--cqs-border, #d9d9d9);
 }
 
@@ -965,7 +969,7 @@ button.chip:focus-visible {
     padding: 4px 8px;
     border: 1px solid var(--cqs-border, #d9d9d9);
     border-radius: 4px;
-    background: var(--cqs-bg, #ffffff);
+    background: var(--cqs-surface, #ffffff);
     color: var(--cqs-text, #404040);
     font-size: 11px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
@@ -1312,7 +1316,7 @@ button.laneHeader:focus-visible {
     padding: 14px 16px 12px;
     border: 1px solid var(--cqs-border, #d9d9d9);
     border-radius: 8px;
-    background: var(--cqs-bg, #ffffff);
+    background: var(--cqs-surface, #ffffff);
     color: var(--cqs-text, #404040);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
     font-size: 13px;

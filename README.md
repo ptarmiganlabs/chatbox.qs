@@ -579,10 +579,12 @@ slides rather than copied from the screen.
   which, e.g. **2 of 5**.
 
 The export takes the app's theme colours, a dark theme included, and draws highlights and categories
-as the object does. Day separators name the date itself, never Today. A participant colour too pale to
-read as a name is darkened, or on a dark theme lightened. An avatar from a site that does not allow it
-to be copied is drawn as initials in a PNG. The PDF and the PNG use the theme's font; the HTML file names
-it but does not carry it, so a reader who does not have it sees their own system font.
+as the object does. Where the theme gives charts no background of their own, as Sense Classic does, the
+page is white, or near-black when the theme's text is light. Day separators name the date itself, never
+Today. A participant colour too pale to read as a name is darkened, or on a dark theme lightened. An
+avatar from a site that does not allow it to be copied is drawn as initials in a PNG. The PDF and the PNG
+use the theme's font; the HTML file names it but does not carry it, so a reader who does not have it sees
+their own system font.
 
 Files are named after the object, the conversation when one is exported alone, and the day, e.g.
 `Support chats - Order 1042 - 2026-11-18.pdf`. Nothing leaves the browser: the file is made there and

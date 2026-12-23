@@ -329,7 +329,9 @@ export function ExportDocument({
                                                     showAvatars={model.avatars}
                                                     avatars={avatars}
                                                     kindsMax={kindsMax}
-                                                    background={theme?.['--cqs-bg'] ?? '#ffffff'}
+                                                    background={
+                                                        theme?.['--cqs-surface'] ?? '#ffffff'
+                                                    }
                                                 />
                                             ) : null}
                                         </td>
