@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.2.1](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.0...chatbox-qs-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* a PNG exported in Safari has every bubble and picture in place ([cceee30](https://github.com/ptarmiganlabs/chatbox.qs/commit/cceee30e719632a16dede992b3e41d04e753fdd7))
+* a PNG saved as one tall image no longer leaves out messages ([c5e0011](https://github.com/ptarmiganlabs/chatbox.qs/commit/c5e0011e7489e74fe4cbd389ace722c98aa21b46))
+* messages no longer show through the day heading and dialogs in Sense Classic ([2fb1c97](https://github.com/ptarmiganlabs/chatbox.qs/commit/2fb1c9716e524f8b9ae353e0048ad45584a8fd0a)), closes [#153](https://github.com/ptarmiganlabs/chatbox.qs/issues/153)
+* the day heading and dialogs match the sheet's own colour in Sense Classic ([e38a9ac](https://github.com/ptarmiganlabs/chatbox.qs/commit/e38a9ac49296e5f02a136bea20767e168e61b760))
+
+
+### Miscellaneous
+
+* keep lint-staged off the stash all worktrees share ([2e56de1](https://github.com/ptarmiganlabs/chatbox.qs/commit/2e56de10551e07efdebca5338d3cc10756076f06))
+
+
+### Documentation
+
+* mark the draft on footnotes in an export as not published ([9d82560](https://github.com/ptarmiganlabs/chatbox.qs/commit/9d8256092ea2af356e4a03fc0d80ff0072303d42))
+* mark the draft on Sense's own image and PDF export published ([a939a3b](https://github.com/ptarmiganlabs/chatbox.qs/commit/a939a3b1ffaf4840bef42c2aab409265f03491af))
+* mark the draft on where an export starts published ([8f5d1d2](https://github.com/ptarmiganlabs/chatbox.qs/commit/8f5d1d264a7b50017868f5c1e166ef0eca25c7c8))
+* say that a complete PNG has been seen in Qlik Sense ([a17a35f](https://github.com/ptarmiganlabs/chatbox.qs/commit/a17a35fe54b41da406d20dd36f50682ab82e33a5))
+* say that the heading of a message's details is solid too ([fcb1d48](https://github.com/ptarmiganlabs/chatbox.qs/commit/fcb1d4845e29e50677f08f8dc4c18f46be7b37f1))
+* say what PDF and HTML look like in Safari's engine ([480e09b](https://github.com/ptarmiganlabs/chatbox.qs/commit/480e09b939d3eeff350bfdfc638a49a6525f5221))
+
 ## [1.2.0](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.1.1...chatbox-qs-v1.2.0) (2026-12-22)
 
 
