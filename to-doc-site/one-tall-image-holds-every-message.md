@@ -49,8 +49,8 @@ There is no setting for this.
   Troubleshooting page of each of those lines.
 - The numbers come from a test page that runs the export in Chrome and looks for every message in the finished
   images: 1.0.0, 1.1.1 and 1.2.0 all lost messages, at 100%, 125% and 150%. In Qlik Sense itself
-  (client-managed, May 2026), 1.2.0 lost 19 of the 500 messages in a real conversation. The repair has not been
-  seen in Qlik Sense yet.
+  (client-managed, May 2026), a conversation of 500 test messages lost 19 of them in 1.2.0. With the repair, all
+  500 are there, and every image ends with the date.
 - **Safari has another fault, which this does not repair.** A PNG made there, tall or slide-sized, has its
   bubbles at half their size and away from their names. Seen in the engine of Safari 27.2 (WebKit, on a Mac),
   not in Safari itself. Until it is repaired, the page should say to use PDF or HTML in Safari.
