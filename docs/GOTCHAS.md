@@ -952,3 +952,53 @@ picture. Look at real ones before changing those styles: at the object's size, t
 down and at the end, on screen and printed. _Guard: `test/unit/snapshot.test.js`, "where the reader was, in
 a snapshot"; `test/component/conversation-list.test.jsx`; `test/component/export-from-place.test.jsx`,
 "Sense's own export, from the reader's place"._
+
+## 64. A theme's background can be see-through, and only the page shows what is behind it
+
+`theme.getStyle('', '', 'backgroundColor')` answers what the theme wrote. In Sense Classic, which comes
+with Sense, that is `transparent`: the white you see there is the sheet's. nebula's own themes, which the
+development page uses, answer the same.
+
+We gave that colour to everything we painted. So in Sense Classic the messages showed through the day
+heading they scroll under, through the details and the export dialog opened over them, and through the
+notices (#153). A PNG had no background, whether **Transparent background** was ticked or not. The details
+had been like that since 0.2.0: jsdom draws nothing, so no test could show it.
+
+Light or dark went wrong with it. `luminance` cannot read `transparent` and takes it for white, so a theme
+with light text got it on light bubbles. A theme that writes a faint shadow, `rgba(0, 0, 0, 0.05)`, was
+taken for black.
+
+A theme does not say what lies behind an object: Qlik documents a background for charts and none for the
+sheet. It does say the text's colour, and that was chosen to be read there. So our first repair put white
+behind a dark text and near-black behind a light one, which is right on a white sheet. But **a sheet can
+have a colour of its own**, and there every day was a white band across the conversation. We had taken the
+white in Sense Classic for a frame that Sense draws behind every object. In that theme only the single page
+(`/single/`) has such a frame. In the client, the object lies on the sheet itself.
+
+**Rule:** there are two properties, and which one to use depends on what is underneath.
+
+- **`--cqs-bg`** is the theme's background as it is written, for what lies on the sheet: the object, the
+  pane beside the messages, the fields on the bar.
+- **`--cqs-surface`** is never see-through, for whatever messages scroll under or opens over them, and for
+  the page of an export. A background that covers is passed on as it is written, so those themes look as
+  they always did. Any other is laid over the colour that the page shows behind the object
+  (`src/ui/color-behind.js`).
+- **White or near-black, by the theme's text, takes that colour's place** where there is none to match, or
+  none to read on: for an export, which has no sheet behind it; over an image or a gradient; and on a sheet
+  too dark or too light for the theme's text. The day is a band across the conversation there.
+- **Light or dark follows the theme alone** (`isDarkTheme`): its background over white or near-black,
+  whatever the sheet.
+
+**The colour behind the object is read at two moments.** When the object draws, Sense has already painted
+the sheet: so it was all 17 times we looked, opening sheets and switching themes (May 2026). And when the
+sheet changes colour under an object that does not draw, as while an author picks one. Sense tells the
+objects nothing then. It writes the colour into the style of two elements around them, so the object
+watches the style and the class of everything around it, in a see-through theme only. Pointing and scrolling
+change neither, so it is quiet. Ask the page, never the sheet's own properties: in full screen Sense puts
+white behind an object, on a coloured sheet too.
+
+_Guard: `test/unit/theme-vars.test.js`, "a background that is see-through"; `test/unit/color-behind.test.js`;
+`test/component/sheet-color.test.jsx`, the object itself on a sheet with a colour;
+`test/guards/covering-surfaces.test.js`, which lists the rules that may use either property;
+`test/component/export-document.test.jsx`, "makes a pale or deep name readable on the page a see-through
+theme gets"; `test/unit/run-export.test.js`, "prints on paper of a colour"._

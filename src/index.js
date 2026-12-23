@@ -74,7 +74,8 @@ import { selectInObjectSession } from './qix/object-selection';
 import { render, destroy } from './ui/chat-renderer';
 import ChatLog from './ui/ChatLog';
 import { Empty, Failed, Loading, NotConfigured, emptyStateMessage } from './ui/states';
-import { themeVars } from './ui/theme-vars';
+import { watchColorBehind } from './ui/color-behind';
+import { isSeeThrough, themeVars } from './ui/theme-vars';
 import { extensionState } from './util/extension-state';
 import logger, { PACKAGE_VERSION } from './util/logger';
 import { copyConversation } from './export/copy-conversation';
@@ -630,12 +631,21 @@ export default function supernova(galaxy) {
                 });
             }, [staleLayout, app, companionVersion]);
 
+            // What covers messages has the colour of the sheet where the sheet shows through the object
+            // (GOTCHAS 64). A sheet that changes colour under it does not make the object draw again.
+            useEffect(() => {
+                if (!element || !isSeeThrough(theme)) return undefined;
+                return watchColorBehind(element, () => {
+                    const { '--cqs-surface': surface } = themeVars(theme, element);
+                    element.style.setProperty('--cqs-surface', surface);
+                });
+            }, [element, theme?.name?.(), rect?.width, rect?.height]);
+
             useEffect(() => {
                 if (!element) return undefined;
 
                 const hc = staleLayout?.qHyperCube;
-                const vars = themeVars(theme);
-                for (const [key, value] of Object.entries(vars)) {
+                for (const [key, value] of Object.entries(themeVars(theme, element))) {
                     element.style.setProperty(key, value);
                 }
 
@@ -1115,8 +1125,8 @@ export default function supernova(galaxy) {
                     ref: chatRef,
                     conversation: shown,
                     board,
-                    // The theme as the object draws it, for an export drawn outside the object.
-                    exportTheme: vars,
+                    // The theme as the object draws it, for an export: drawn outside the object, on no sheet.
+                    exportTheme: themeVars(theme),
                     exportDialog: exportAsk
                         ? {
                               id: exportAsk.id,

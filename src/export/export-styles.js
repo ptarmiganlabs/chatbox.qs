@@ -5,7 +5,7 @@
  * file for HTML. Neither has the object's CSS module, so the export carries this sheet instead, and it is
  * designed for reading and for a slide rather than for a tile on a sheet. The theme's colours arrive as
  * the object's own custom properties, set on the page element (`themeVars`), so a dark theme exports
- * dark.
+ * dark. There is no sheet behind the page, so it takes the background that is never see-through.
  *
  * It is a constant: nothing from the data or the theme is ever written into it. Theme values reach the
  * page as an inline style, which the browser escapes when the page is written out.
@@ -34,7 +34,7 @@ body { margin: 0; }
     margin: 0;
     padding: 40px 40px 28px;
     color: var(--cqs-text, #404040);
-    background: var(--cqs-bg, #ffffff);
+    background: var(--cqs-surface, #ffffff);
     font-family: var(--cqs-font-family, 'Segoe UI', Tahoma, sans-serif);
     font-size: 14px;
     line-height: 1.5;

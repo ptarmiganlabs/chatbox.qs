@@ -10,12 +10,11 @@ import { resolve } from 'node:path';
  */
 const source = readFileSync(resolve(process.cwd(), 'src/index.js'), 'utf8');
 
-/** The dependency array of the render effect: the last `}, [ … ]);` in the file's component. */
+/** The dependency array of the render effect: the first `}, [ … ]);` after it draws the conversation. */
 function renderDeps() {
-    const closings = [...source.matchAll(/\n\s*\}, \[([^\]]*)\]\);/g)];
-    // The render effect is the one whose list names the element it renders into.
-    const match = closings.find(([, list]) => /\belement\b/.test(list));
-    return match ? match[1] : null;
+    const [, after, ...more] = source.split('render(element, ChatLog, view);');
+    expect(more, 'the conversation is drawn in one place').toEqual([]);
+    return after?.match(/\n\s*\}, \[([^\]]*)\]\);/)?.[1] ?? null;
 }
 
 describe('the render effect depends on every piece of state the object holds', () => {

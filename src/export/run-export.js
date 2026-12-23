@@ -125,7 +125,7 @@ async function exportPdf(job) {
     frame.addCss(`@page { size: ${orientation}; margin: 0; }`);
     frame.doc.documentElement.style.setProperty(
         '--cx-page-bg',
-        props.theme['--cqs-bg'] ?? '#ffffff'
+        props.theme['--cqs-surface'] ?? '#ffffff'
     );
     const page = frame.render(
         createElement(ExportDocument, { ...props, format: 'pdf', zoom, avatars })

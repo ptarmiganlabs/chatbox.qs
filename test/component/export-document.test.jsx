@@ -3,7 +3,9 @@ import { render, within } from '@testing-library/react';
 import { buildBoard } from '../../src/chat/lanes';
 import { buildExportModel } from '../../src/export/export-model';
 import ExportDocument, { footerText, sheetWidth } from '../../src/export/ExportDocument';
+import { NAME_CONTRAST, contrastRatio } from '../../src/export/export-colors';
 import { EXPORT_CSS, LANE_WIDTH, SINGLE_WIDTH } from '../../src/export/export-styles';
+import { colorFromText } from '../../src/theme/color-parse';
 import { applyCss } from '../helpers/stylesheet';
 
 const people = {
@@ -42,7 +44,7 @@ const MESSAGES = [
     message('3', 'T1', 'Thanks', { minutes: 2, context: true, badge: 'resolved' }),
 ];
 
-const THEME = { '--cqs-bg': '#101010', '--cqs-text': '#f0f0f0' };
+const THEME = { '--cqs-bg': '#101010', '--cqs-surface': '#101010', '--cqs-text': '#f0f0f0' };
 
 /** A view of the messages, without lanes. */
 const view = (messages = MESSAGES, extra = {}) => ({
@@ -156,8 +158,30 @@ describe('ExportDocument', () => {
     it('carries the theme on the page', () => {
         const { container } = draw(buildExportModel(view()));
         const page = container.querySelector('.cx-page');
-        expect(page.style.getPropertyValue('--cqs-bg')).toBe('#101010');
+        expect(page.style.getPropertyValue('--cqs-surface')).toBe('#101010');
         expect(page.getAttribute('data-format')).toBe('html');
+    });
+
+    it('makes a pale or deep name readable on the page a see-through theme gets', () => {
+        // The theme's own background is no colour to compare with, so the names stayed as they were.
+        const names = (surface, color) => {
+            const model = buildExportModel(
+                view([message('1', 'T1', 'Hello', { author: { ...people.Bob, color } })])
+            );
+            const theme = { '--cqs-bg': 'transparent', '--cqs-surface': surface };
+            const { container } = draw(model, { theme });
+            return container.querySelector('.cx-msg').style.getPropertyValue('--cx-name');
+        };
+        for (const [surface, color] of [
+            ['rgba(255, 255, 255, 1)', '#ffe08a'],
+            ['rgba(30, 30, 30, 1)', '#1b2a49'],
+        ]) {
+            const name = names(surface, color);
+            expect(name).not.toBe(color);
+            expect(
+                contrastRatio(colorFromText(name), colorFromText(surface))
+            ).toBeGreaterThanOrEqual(NAME_CONTRAST);
+        }
     });
 
     it('heads each conversation side by side, and draws a part with its number', () => {
