@@ -51,6 +51,5 @@ There is no setting for this.
   images: 1.0.0, 1.1.1 and 1.2.0 all lost messages, at 100%, 125% and 150%. In Qlik Sense itself
   (client-managed, May 2026), a conversation of 500 test messages lost 19 of them in 1.2.0. With the repair, all
   500 are there, and every image ends with the date.
-- **Safari has another fault, which this does not repair.** A PNG made there, tall or slide-sized, has its
-  bubbles at half their size and away from their names. Seen in the engine of Safari 27.2 (WebKit, on a Mac),
-  not in Safari itself. Until it is repaired, the page should say to use PDF or HTML in Safari.
+- **Safari had another fault in its PNG images**, repaired separately: `png-images-in-safari.md`. Should that
+  repair ship in a later release than this one, the page should say to use PDF or HTML in Safari until then.
