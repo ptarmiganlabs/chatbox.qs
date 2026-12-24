@@ -3,8 +3,9 @@
  *
  * A slide is 16:9, so a conversation that does not fit one is cut into several, each ready to paste onto
  * a slide of its own; one tall image is cut too, only where a browser can no longer draw it in one
- * canvas. Either way the cut falls between rows, never through a message, and a day heading is never
- * left at the foot of an image with its messages on the next. Pure.
+ * canvas. Either way the cut falls between rows, and a day heading is never left at the foot of an image
+ * with its messages on the next. A message is cut only when it is too long for an image of its own, and then
+ * between two lines of its text (`message-cuts.js`). Pure.
  */
 import { IMAGE_PADDING, SLIDE_MIN_WIDTH } from './export-styles';
 
@@ -22,6 +23,12 @@ const CANVAS_MAX_AREA = 240000000;
  * of its size reads the same; a slide with one message on it, left over from the one before, does not.
  */
 export const SLIDE_SHRINK = 0.92;
+
+/**
+ * How far a slide may shrink to hold one long message whole. It is drawn at twice its size, so text at half
+ * its size still has the pixels it has on a screen. A longer message goes on, at full size, on the next slide.
+ */
+export const SLIDE_LEAST = 0.5;
 
 /**
  * Work out the size of a slide.
@@ -49,7 +56,45 @@ export function tallLimit(width, scale = IMAGE_SCALE) {
 }
 
 /**
+ * Find the last place to cut a message before an image ends.
+ *
+ * @param {Array<{from: number, to: number}>} gaps - The gaps between its lines, from the top.
+ * @param {number} from - How much of it was on the images before.
+ * @param {number} end - How far down it the image reaches.
+ * @returns {number} Where to cut it: as low as the image reaches in the last gap, or right through whatever is
+ *     there when there is no gap, as in a picture taller than the image. Always further than `from`.
+ */
+function cutBefore(gaps, from, end) {
+    // Within a pixel of the last cut it is the gap that one was made in.
+    const reached = gaps.filter((gap) => gap.from > from + 1 && gap.from <= end);
+    const lowest = Math.min(reached[reached.length - 1]?.to ?? end, end);
+    // On a whole pixel of the image, for a sharp edge. A box is measured to about a 64th of a pixel.
+    const whole = Math.floor((lowest + 1 / 32) * IMAGE_SCALE) / IMAGE_SCALE;
+    return Math.max(from + 1, whole);
+}
+
+/**
+ * Cut the messages of a row where an image ends.
+ *
+ * @param {Array<?object>} cells - The row's messages, from `cellsOf`.
+ * @param {Array<?number>} from - How much of each was on the images before; null for one that has ended.
+ * @param {number} room - How much room the image has for the row.
+ * @returns {?Array<?number>} Where each is cut, null for one that ends on this image; null when they all do.
+ */
+function cutRow(cells, from, room) {
+    const to = cells.map((cell, index) => {
+        if (from[index] === null) return null;
+        const end = from[index] + room - cell.pad;
+        return cell.height > end ? cutBefore(cell.gaps, from[index], end) : null;
+    });
+    return to.some((at) => at !== null) ? to : null;
+}
+
+/**
  * Cut the rows into parts that each fit the room an image has for them.
+ *
+ * A row is kept whole when an image of its own can hold it, shrunk as far as `least`. The messages of a
+ * taller one continue on the next image, each cut between two of its own lines.
  *
  * @param {Array<{kind: string, height: number}>} rows - Every row, in order, with its measured height.
  * @param {object} room - How much room the rows have.
@@ -57,31 +102,81 @@ export function tallLimit(width, scale = IMAGE_SCALE) {
  * @param {number} room.rest - On every other image.
  * @param {number} [room.shrink] - How far an image may be shrunk to hold more, from 1 for not at all;
  *     an image that is then drawn shrinks by {@link fitFactor}.
- * @returns {Array<{start: number, end: number}>} The parts, as row ranges with `end` exclusive; one row
- *     too tall for any image is a part on its own.
+ * @param {number} [room.least] - How far one may be shrunk to hold a single row whole.
+ * @param {function(number): ?Array<?object>} [cellsOf] - Answers the messages of a row, by its index, and where
+ *     each can be cut (`message-cuts.js`). It is only asked about a row that is too tall. Without an
+ *     answer, that row is a part on its own.
+ * @returns {Array<{start: number, end: number, from?: Array<?number>, to?: Array<?number>}>} The parts, as row
+ *     ranges with `end` exclusive. When the first row of a part began on the image before, `from` has how much
+ *     of each of its messages was on that one, and null for one that has ended. When the last row continues on the
+ *     next image, `to` has where each of its messages is cut, and null for one that ends here.
  */
-export function planParts(rows, { first, rest, shrink = 1 }) {
-    const stretch = shrink > 0 && shrink <= 1 ? 1 / shrink : 1;
+export function planParts(rows, { first, rest, shrink = 1, least = shrink }, cellsOf = () => null) {
+    const heights = rows.map((row) => Math.max(0, Number(row.height) || 0));
     const parts = [];
     let start = 0;
+    let from = null;
     let used = 0;
-    let room = first * stretch;
-    for (let index = 0; index < rows.length; index++) {
-        const height = Math.max(0, Number(rows[index].height) || 0);
-        if (index > start && used + height > room) {
-            let end = index;
-            // A day heading belongs with the messages under it.
-            while (end - 1 > start && rows[end - 1].kind === 'day') end -= 1;
-            parts.push({ start, end });
-            start = end;
-            used = rows
-                .slice(start, index)
-                .reduce((sum, row) => sum + (Number(row.height) || 0), 0);
-            room = rest * stretch;
+    let room = first;
+    /**
+     * End an image, and start the next one.
+     *
+     * @param {number} end - The row after its last one.
+     * @param {?Array<?number>} [to] - Where that last row is cut, when it continues on the next image.
+     * @returns {void}
+     */
+    const cut = (end, to = null) => {
+        parts.push({ start, end, ...(from && { from }), ...(to && { to }) });
+        start = to ? end - 1 : end;
+        from = to;
+        used = 0;
+        room = rest;
+    };
+    rows.forEach((row, index) => {
+        const height = heights[index];
+        // A day heading belongs with the messages under it.
+        let group = index;
+        while (group > start && rows[group - 1].kind === 'day') group -= 1;
+        const headings = heights.slice(group, index).reduce((sum, each) => sum + each, 0);
+        // An image with part of a message on it is never shrunk: the lines could then wrap in other places.
+        if (group > start && used + height > (from ? room : room / shrink)) {
+            cut(group);
+            used = headings;
         }
-        used += height;
-    }
-    if (start < rows.length || parts.length === 0) parts.push({ start, end: rows.length });
+        // From here on the row has the image to itself, with its heading, or it fits.
+        if (group > start || used + height <= room / least) {
+            used += height;
+            return;
+        }
+        const cells = cellsOf(index);
+        // Under the title there is less room. It is left alone when the row is whole on the next image, or when
+        // not even the first lines fit under it.
+        const under = room - used;
+        const begins = cells?.every(
+            (cell) =>
+                !cell || cell.height + cell.pad <= under || cell.gaps[0]?.from + cell.pad <= under
+        );
+        if (room < rest && (used + height <= rest / least || !begins)) {
+            cut(group);
+            used = headings;
+        }
+        if (!cells || used + height <= room / least) {
+            used += height;
+            return;
+        }
+        let drawn = cells.map((cell) => (cell ? 0 : null));
+        for (let to = cutRow(cells, drawn, room - used); to; to = cutRow(cells, drawn, room)) {
+            cut(index + 1, to);
+            drawn = to;
+        }
+        used += Math.max(
+            0,
+            ...cells.map((cell, at) =>
+                drawn[at] === null ? 0 : cell.pad + cell.height - drawn[at]
+            )
+        );
+    });
+    if (start < rows.length || parts.length === 0) cut(rows.length);
     return parts;
 }
 

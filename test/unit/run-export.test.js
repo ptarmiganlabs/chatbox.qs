@@ -168,6 +168,7 @@ describe('runExport as PNG', () => {
      * @param {object} [options.view] - The conversation.
      * @param {string} [options.shape] - 'tall' or 'slides'.
      * @param {object} [options.heights] - Heights that differ from HEIGHTS.
+     * @param {number} [options.lines] - How many lines each message has, 21 tall, the first 13 below its head.
      * @param {string} [options.vendor] - The browser's `navigator.vendor`.
      * @param {number} [options.ratio] - Its `devicePixelRatio`.
      * @returns {Promise<{notice: object, drawn: Array<{frame: object, svg: Document}>}>} The notice, and for
@@ -177,6 +178,7 @@ describe('runExport as PNG', () => {
         view = VIEW,
         shape = 'tall',
         heights = {},
+        lines = 0,
         vendor = 'Google Inc.',
         ratio = 1,
     } = {}) {
@@ -190,6 +192,17 @@ describe('runExport as PNG', () => {
                 win.devicePixelRatio = ratio;
                 Object.defineProperty(win.navigator, 'vendor', { value: vendor });
                 win.getComputedStyle = ({ classList }) => ({ height: answers[classList[0]] ?? '' });
+                // A box is in the pixels of the frame, which is zoomed to undo the screen's own scale.
+                const box = (top, height) => ({
+                    top: (100 + top) / ratio,
+                    bottom: (100 + top + height) / ratio,
+                    height: height / ratio,
+                    width: 300,
+                });
+                win.Element.prototype.getBoundingClientRect = () =>
+                    box(0, parseFloat(answers['cx-msg']));
+                win.Range.prototype.getClientRects = () =>
+                    Array.from({ length: lines }, (_, line) => box(13 + line * 21, 21));
             }
             return node;
         });
@@ -210,14 +223,17 @@ describe('runExport as PNG', () => {
         return { notice: await runExport({ view, choice }), drawn };
     }
 
-    beforeEach(() => {
+    /** Stand in for the canvas and for what saves a file: jsdom has neither. */
+    function mockCanvas() {
         catchSaves();
         globalThis.fetch = vi.fn(async () => ({ ok: false }));
         const canvas = document.defaultView.HTMLCanvasElement.prototype;
         drawImage = vi.fn();
         vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage });
         vi.spyOn(canvas, 'toBlob').mockImplementation((done) => done(new Blob(['png'])));
-    });
+    }
+
+    beforeEach(mockCanvas);
     afterEach(() => {
         vi.restoreAllMocks();
         document.defaultView.Image = RealImage;
@@ -275,6 +291,77 @@ describe('runExport as PNG', () => {
         const { notice, drawn } = await draw({ heights: { 'cx-row': '9000px' } });
         expect(notice.text).toBe('Saved 2 messages as 2 images in a zip');
         expect(drawn.map(({ svg }) => svg.querySelectorAll('.cx-msg').length)).toEqual([1, 1]);
+    });
+
+    describe('with a message too long for one image', () => {
+        const messages = [message('1', 'A long story')];
+        const view = { ...VIEW, conversation: { ...VIEW.conversation, messages } };
+        /** Tells what is seen of the message on each image: from where, and how much. */
+        const windows = (drawn) =>
+            drawn.map(({ svg }) => {
+                const part = svg.querySelector('.cx-part');
+                return part && [part.firstElementChild.style.marginTop, part.style.height];
+            });
+
+        it('continues on the next slide between two lines, at full size, whatever the screen', async () => {
+            const heights = {
+                'cx-day': '38.5px',
+                'cx-row': '2000px',
+                'cx-msg': '2000px',
+                'cx-sheet': '908px',
+            };
+            for (const ratio of [1, 1.25, 2]) {
+                const slides = { view, shape: 'slides', heights, lines: 93, ratio };
+                const { notice, drawn } = await draw(slides);
+                expect(notice.text).toBe('Saved 1 message as 5 images in a zip');
+                // The first slide has 343 pixels for it under the title and the day, the others 454.
+                expect(windows(drawn)).toEqual([
+                    ['0px', '328px'],
+                    ['-328px', '441px'],
+                    ['-769px', '441px'],
+                    ['-1210px', '441px'],
+                    ['-1651px', ''],
+                ]);
+                expect(drawn.map(({ svg }) => svg.querySelectorAll('.cx-day').length)).toEqual([
+                    1, 0, 0, 0, 0,
+                ]);
+                drawn.forEach(({ svg }) =>
+                    expect(svg.querySelector('.cx-sheet').getAttribute('style')).not.toMatch(/zoom/)
+                );
+                vi.restoreAllMocks();
+                mockCanvas();
+            }
+        });
+
+        it('is kept whole on a slide that holds it at half its size or more', async () => {
+            const heights = { 'cx-row': '760px', 'cx-msg': '760px', 'cx-sheet': '832px' };
+            const { notice, drawn } = await draw({ view, shape: 'slides', heights, lines: 34 });
+            expect(notice.text).toBe('Saved 1 message as an image');
+            expect(windows(drawn)).toEqual([null]);
+            expect(drawn[0].svg.querySelector('.cx-sheet').getAttribute('style')).toMatch(
+                /zoom: 0\.545;/
+            );
+        });
+
+        it('continues on the next tall image only where a canvas ends', async () => {
+            const tall = (height, lines) =>
+                draw({
+                    view,
+                    heights: { 'cx-row': `${height}px`, 'cx-msg': `${height}px` },
+                    lines,
+                });
+            expect(windows((await tall(15000, 713)).drawn)).toEqual([null]);
+            vi.restoreAllMocks();
+            mockCanvas();
+            // 16,000 pixels, less the padding, the footer, the title and the day.
+            const { notice, drawn } = await tall(20000, 951);
+            expect(notice.text).toBe('Saved 1 message as 2 images in a zip');
+            const [[, first], [from, rest]] = windows(drawn);
+            expect(from).toBe(`-${first}`);
+            expect(rest).toBe('');
+            expect((parseFloat(first) - 13) % 21).toBe(0);
+            expect(parseFloat(first)).toBeGreaterThan(15800);
+        });
     });
 
     it('shrinks a slide by its own pixels too', async () => {

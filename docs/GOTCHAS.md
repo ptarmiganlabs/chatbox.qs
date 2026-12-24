@@ -1077,3 +1077,38 @@ _Guard: `test/unit/run-export.test.js`, "is enlarged by the canvas, since Safari
 every bubble" and "waits for every picture in it, since Safari would leave a large one out". jsdom draws nothing,
 so neither has seen an image. After a change to how an image is drawn, look at a PNG from Safari. A `WKWebView` in
 a small Swift program on a Mac has the same engine, and can load a test page._
+
+## 67. A browser breaks a printed page between lines, but nothing breaks an image
+
+A PDF is cut into pages by the browser, which puts a message longer than a page on two of them, between two of its
+lines. An image has nobody to do that. The export cut a conversation between messages only, and a slide with one long
+message on it was shrunk to a quarter of its size at the least. What did not fit then was cut off: on a slide the end
+of a message of more than about 80 lines, in a tall image of more than about 750, and the date below it too. All of
+1.0.0 to 1.2.1 did this, and nothing said so. A message of 60 lines was whole, but at a third of its size, too small
+to read.
+
+A message now continues on the next image, so we have to find its lines ourselves (`src/export/message-cuts.js`).
+What cost time:
+
+- **`Range.getClientRects()` answers a box per line, as tall as the font and not as the line.** That can be more or
+  less than the line, so take the computed `line-height` around the middle of the box. An empty line has a box too,
+  with no width.
+- **Boxes are in the frame's pixels, and the frame is zoomed** (entry 65). A computed style is not. Do not mix them.
+- **The lowest place between two lines is not empty when a table or a code block comes next.** Its border or its
+  background starts there, and was left as a hairline at the foot of the image. The edges of `pre`, `table`, `th` and
+  `td` belong to the line next to them.
+- **Boxes are measured to a 64th of a pixel, and a screen at 125% adds noise.** A cut is rounded down to a whole pixel
+  of the image with that much to spare, and never made twice in the same gap: a picture taller than an image had left
+  a strip one pixel high on an image of its own.
+
+**Rule:** draw all of the message on every image that has a part of it, and hide the rest (`Part` in
+`src/export/ExportDocument.jsx`). Its lines are then where they were measured, and what one image leaves out at its end
+is what the next one starts with. Never shrink an image with a part of a message on it: its lines could wrap in other
+places than those it was cut between.
+
+_Guard: `test/unit/message-cuts.test.js`; `test/unit/export-files.test.js`, "cutting a message that is too long for
+one image", which also cuts 500 made-up conversations; `test/unit/run-export.test.js`, "with a message too long for one
+image", at 100%, 125% and 200%; `test/component/export-document.test.jsx`, "shows only the part of a long message that
+is on the image". jsdom lays nothing out, so their lines are made up. After a change to the export's styles, export a
+message of 100 lines with a table and a code block in it as slides, and read across the cuts: no line is missing, halved
+or there twice._

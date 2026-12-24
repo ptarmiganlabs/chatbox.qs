@@ -3,9 +3,9 @@
  *
  * The page is a table: a column per conversation and a row per line of messages, so conversations side
  * by side line up in time, a printed page breaks only between rows, its lane headers repeat at the top of
- * every page, and an image is cut only between rows. Text is React children throughout, as in the object
- * itself; message bodies go through the object's own `BubbleBody`, so markdown and highlights are drawn
- * exactly as the object draws them, and links stay as safe as they are there.
+ * every page, and an image is cut only between rows, unless a message is too long for one. Text is React
+ * children throughout, as in the object itself; message bodies go through the object's own `BubbleBody`, so
+ * markdown and highlights are drawn exactly as the object draws them, and links stay as safe as they are there.
  *
  * Classes are the export sheet's (`export-styles.js`), not the object's CSS module, which an export never
  * has. Only the highlight marks keep the module's class names, and the sheet styles them by element.
@@ -55,7 +55,28 @@ function Avatar({ message, accent, avatars }) {
 }
 
 /**
- * Draw one message.
+ * Show only the part of a message that is on this image.
+ *
+ * The message is drawn whole every time, and all but the part is hidden. So its lines are where they were
+ * measured, and what one image leaves out at its end is what the next one starts with.
+ *
+ * @param {object} props - Component props.
+ * @param {number} props.from - How much of it, in CSS pixels, was on the images before.
+ * @param {?number} props.to - Where it is cut, when it continues on the next image; null when it ends here.
+ * @param {object} props.children - The message.
+ * @returns {object} The part, or the message itself when all of it is on this image.
+ */
+function Part({ from, to, children }) {
+    if (from === 0 && to === null) return children;
+    return (
+        <div className="cx-part" style={to === null ? undefined : { height: `${to - from}px` }}>
+            <div style={{ marginTop: `${-from}px` }}>{children}</div>
+        </div>
+    );
+}
+
+/**
+ * Draw one message, or the part of it that is on this image.
  *
  * @param {object} props - Component props.
  * @param {object} props.cell - The cell: `message`, `index`, `showAuthor` and `day`.
@@ -64,9 +85,11 @@ function Avatar({ message, accent, avatars }) {
  * @param {?Map<string, ?string>} props.avatars - Pictures by URL.
  * @param {?number} props.kindsMax - How many kinds to show as chips; null for none.
  * @param {?string} props.background - The page's colour, which a name must stand out from.
+ * @param {number} props.from - How much of it, in CSS pixels, was on the images before.
+ * @param {?number} props.to - Where it is cut, when it continues on the next image; null when it ends here.
  * @returns {object} The message.
  */
-function ExportMessage({ cell, highlights, showAvatars, avatars, kindsMax, background }) {
+function ExportMessage({ cell, highlights, showAvatars, avatars, kindsMax, background, from, to }) {
     const { message, index, showAuthor, day } = cell;
     const own = message.side === 'right';
     const accent = message.accent || message.author?.color || '#9e9e9e';
@@ -88,72 +111,74 @@ function ExportMessage({ cell, highlights, showAvatars, avatars, kindsMax, backg
             data-context={message.context ? 'true' : undefined}
             style={{ '--cx-accent': accent, '--cx-name': readableOn(accent, background) }}
         >
-            {day ? <div className="cx-lane-day">{day}</div> : null}
-            <div className="cx-line">
-                {avatar}
-                <div className="cx-stack">
-                    {showAuthor ? (
-                        <div className="cx-author">
-                            {message.author?.label ?? ''}
-                            {message.recipients?.length ? (
-                                <span className="cx-to">
-                                    {' → '}
-                                    {formatRecipients(message.recipients, {
-                                        partial: message.recipientsPartial,
-                                    })}
-                                </span>
+            <Part from={from} to={to}>
+                {day ? <div className="cx-lane-day">{day}</div> : null}
+                <div className="cx-line">
+                    {avatar}
+                    <div className="cx-stack">
+                        {showAuthor ? (
+                            <div className="cx-author">
+                                {message.author?.label ?? ''}
+                                {message.recipients?.length ? (
+                                    <span className="cx-to">
+                                        {' → '}
+                                        {formatRecipients(message.recipients, {
+                                            partial: message.recipientsPartial,
+                                        })}
+                                    </span>
+                                ) : null}
+                            </div>
+                        ) : null}
+                        <div className="cx-bubble">
+                            {kinds.length ? (
+                                <div className="cx-kinds">
+                                    {kinds.slice(0, kindsMax).map((kind) => (
+                                        <span key={kind} className="cx-kind">
+                                            {kind}
+                                        </span>
+                                    ))}
+                                    {kinds.length > kindsMax || message.kindsCapped ? (
+                                        <span className="cx-kind">
+                                            +{formatCount(Math.max(0, kinds.length - kindsMax))}
+                                            {message.kindsCapped ? '+' : ''}
+                                        </span>
+                                    ) : null}
+                                </div>
+                            ) : null}
+                            {message.body ? (
+                                <div
+                                    className="cx-body"
+                                    data-format={
+                                        message.bodyFormat === 'markdown' ? 'markdown' : 'text'
+                                    }
+                                >
+                                    <BubbleBody
+                                        body={message.body}
+                                        format={message.bodyFormat}
+                                        highlights={entry}
+                                        drawn={entry?.spans?.length ?? 0}
+                                        describe={highlights?.describe}
+                                    />
+                                </div>
+                            ) : (
+                                <div className="cx-empty">
+                                    {message.merged
+                                        ? `${formatCount(message.rowCount)} messages share this Message ID`
+                                        : '(no text)'}
+                                </div>
+                            )}
+                            {message.tsText || message.badge ? (
+                                <div className="cx-meta">
+                                    {message.badge ? (
+                                        <span className="cx-badge">{message.badge}</span>
+                                    ) : null}
+                                    {message.tsText ? <span>{message.tsText}</span> : null}
+                                </div>
                             ) : null}
                         </div>
-                    ) : null}
-                    <div className="cx-bubble">
-                        {kinds.length ? (
-                            <div className="cx-kinds">
-                                {kinds.slice(0, kindsMax).map((kind) => (
-                                    <span key={kind} className="cx-kind">
-                                        {kind}
-                                    </span>
-                                ))}
-                                {kinds.length > kindsMax || message.kindsCapped ? (
-                                    <span className="cx-kind">
-                                        +{formatCount(Math.max(0, kinds.length - kindsMax))}
-                                        {message.kindsCapped ? '+' : ''}
-                                    </span>
-                                ) : null}
-                            </div>
-                        ) : null}
-                        {message.body ? (
-                            <div
-                                className="cx-body"
-                                data-format={
-                                    message.bodyFormat === 'markdown' ? 'markdown' : 'text'
-                                }
-                            >
-                                <BubbleBody
-                                    body={message.body}
-                                    format={message.bodyFormat}
-                                    highlights={entry}
-                                    drawn={entry?.spans?.length ?? 0}
-                                    describe={highlights?.describe}
-                                />
-                            </div>
-                        ) : (
-                            <div className="cx-empty">
-                                {message.merged
-                                    ? `${formatCount(message.rowCount)} messages share this Message ID`
-                                    : '(no text)'}
-                            </div>
-                        )}
-                        {message.tsText || message.badge ? (
-                            <div className="cx-meta">
-                                {message.badge ? (
-                                    <span className="cx-badge">{message.badge}</span>
-                                ) : null}
-                                {message.tsText ? <span>{message.tsText}</span> : null}
-                            </div>
-                        ) : null}
                     </div>
                 </div>
-            </div>
+            </Part>
         </div>
     );
 }
@@ -234,7 +259,8 @@ export function footerText(model, part, titled) {
  * @param {?string} [props.shape] - For a PNG, 'slides' or 'tall'.
  * @param {boolean} [props.transparent] - For a PNG, whether the page has no background.
  * @param {?Array<object>} [props.rows] - The rows to draw, for one part; every row by default.
- * @param {?{index: number, count: number}} [props.part] - Which part this is, for a PNG.
+ * @param {?object} [props.part] - Which part this is, for a PNG: its `index`, of `count`. Where its first row
+ *     goes on from the image before, or its last one on the next, `from` and `to` as `planParts` answers them.
  * @param {?{width: number, height: number}} [props.size] - The page's size, for a PNG.
  * @param {number} [props.fit] - How much a slide's content is scaled to fit it, 1 for not at all.
  * @param {number} [props.zoom] - How much a printed page is scaled to fit the paper, 1 for not at all.
@@ -311,7 +337,7 @@ export function ExportDocument({
                         ) : null}
                     </thead>
                     <tbody>
-                        {drawn.map((row) =>
+                        {drawn.map((row, position) =>
                             row.kind === 'day' ? (
                                 <tr key={row.key} className="cx-day" data-row={row.key}>
                                     <td colSpan={columns}>
@@ -320,22 +346,31 @@ export function ExportDocument({
                                 </tr>
                             ) : (
                                 <tr key={row.key} className="cx-row" data-row={row.key}>
-                                    {row.cells.map((cell, number) => (
-                                        <td key={number}>
-                                            {cell ? (
-                                                <ExportMessage
-                                                    cell={cell}
-                                                    highlights={highlights}
-                                                    showAvatars={model.avatars}
-                                                    avatars={avatars}
-                                                    kindsMax={kindsMax}
-                                                    background={
-                                                        theme?.['--cqs-surface'] ?? '#ffffff'
-                                                    }
-                                                />
-                                            ) : null}
-                                        </td>
-                                    ))}
+                                    {row.cells.map((cell, number) => {
+                                        const from = position === 0 ? part?.from?.[number] : 0;
+                                        const last = position === drawn.length - 1;
+                                        return (
+                                            <td key={number}>
+                                                {cell && from !== null ? (
+                                                    <ExportMessage
+                                                        cell={cell}
+                                                        highlights={highlights}
+                                                        showAvatars={model.avatars}
+                                                        avatars={avatars}
+                                                        kindsMax={kindsMax}
+                                                        background={
+                                                            theme?.['--cqs-surface'] ?? '#ffffff'
+                                                        }
+                                                        from={from ?? 0}
+                                                        to={
+                                                            (last ? part?.to?.[number] : null) ??
+                                                            null
+                                                        }
+                                                    />
+                                                ) : null}
+                                            </td>
+                                        );
+                                    })}
                                 </tr>
                             )
                         )}
