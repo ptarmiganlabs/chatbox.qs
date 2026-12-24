@@ -21,10 +21,11 @@
  * and each piece is still a React child. The body is memoised, so stepping or a
  * resize redraws only the bodies whose own marks changed.
  */
-import { memo } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 import Markdown from 'react-markdown';
 import { REMARK_PLUGINS, rehypeHighlights } from '../highlight/markdown-projection';
 import styles from './chat.module.css';
+import { fitTables, keepFitted } from './fit-tables';
 import HighlightedText from './HighlightedText';
 import HighlightMark from './HighlightMark';
 import { isSafeHref } from './links';
@@ -59,8 +60,31 @@ function MarkdownMark({ node, children }) {
     return mark ? <HighlightMark mark={mark}>{children}</HighlightMark> : <mark>{children}</mark>;
 }
 
+/**
+ * Render a table that fits its message.
+ *
+ * An export draws in a document of its own, and fits its tables itself: all at once, and when its fonts are
+ * there (`run-export.js`).
+ *
+ * @param {object} props - Component props from react-markdown.
+ * @param {object} [props.children] - The table's head and body.
+ * @returns {object} The rendered table.
+ */
+function FittedTable({ children }) {
+    const ref = useRef(null);
+    // After every render, before it is painted: the message may hold other words now, or other highlights.
+    useLayoutEffect(() => {
+        if (ref.current.ownerDocument === document) fitTables([ref.current]);
+    });
+    useEffect(() => {
+        if (ref.current.ownerDocument === document) return keepFitted(ref.current);
+        return undefined;
+    }, []);
+    return <table ref={ref}>{children}</table>;
+}
+
 /** The elements react-markdown renders with components of ours; one object, not one per render. */
-const COMPONENTS = { a: SafeLink, mark: MarkdownMark };
+const COMPONENTS = { a: SafeLink, mark: MarkdownMark, table: FittedTable };
 
 /**
  * Render a message body.

@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import BubbleBody from '../../src/ui/BubbleBody';
 import { applyCss, objectCss } from '../helpers/stylesheet';
+import { layOutTables } from '../helpers/table-layout';
 
 describe('BubbleBody plain text', () => {
     it('renders text as text', () => {
@@ -67,6 +69,76 @@ describe('BubbleBody markdown', () => {
             const [typed, generated] = screen.getAllByRole('heading', { name: 'Footnotes' });
             expect(typed).not.toHaveStyle({ position: 'absolute' });
             expect(generated).toHaveStyle({ position: 'absolute' });
+        });
+    });
+
+    describe('a table', () => {
+        const NARROW = `| Region | Rows |\n|---|---:|\n| North | 48 |`;
+        const WIDE = `| Region | Rows | Before |\n|---|---:|---:|\n| North | 1,204,551 | 1,250,000 |`;
+        /** A message in a list, as wide as the test's layout says. */
+        const Message = ({ body }) => (
+            <div data-row="0">
+                <BubbleBody body={body} format="markdown" />
+            </div>
+        );
+        const isFitted = (container) => container.querySelector('table').hasAttribute('data-tight');
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        });
+
+        it('fits its message as soon as it is drawn, and again when the message changes', () => {
+            layOutTables(150);
+            const { container, rerender } = render(<Message body={WIDE} />);
+            expect(isFitted(container)).toBe(true);
+            rerender(<Message body={NARROW} />);
+            expect(isFitted(container)).toBe(false);
+            rerender(<Message body={WIDE} />);
+            expect(isFitted(container)).toBe(true);
+        });
+
+        it('is fitted again when the list becomes wider, until the message goes', () => {
+            const observers = new Set();
+            vi.stubGlobal(
+                'ResizeObserver',
+                class {
+                    constructor(tell) {
+                        this.tell = tell;
+                        observers.add(this);
+                    }
+                    observe() {}
+                    disconnect() {
+                        observers.delete(this);
+                    }
+                }
+            );
+            vi.stubGlobal('requestAnimationFrame', (run) => run());
+            const page = layOutTables(150);
+            const { container, unmount } = render(<Message body={WIDE} />);
+            page.room = 400;
+            observers.forEach((observer) => observer.tell());
+            expect(isFitted(container)).toBe(false);
+            unmount();
+            expect(observers.size).toBe(0);
+        });
+
+        it('is left to an export, which draws in a frame of its own and fits all of them at once', () => {
+            const frame = document.body.appendChild(document.createElement('iframe'));
+            layOutTables(150, frame.contentWindow);
+            render(createPortal(<Message body={WIDE} />, frame.contentDocument.body));
+            expect(isFitted(frame.contentDocument)).toBe(false);
+            frame.remove();
+        });
+
+        it('keeps its words whole, though the message’s own text may be split anywhere', () => {
+            applyCss(objectCss());
+            const { container } = render(<Message body={WIDE} />);
+            const [cell] = container.querySelectorAll('td');
+            expect(cell).toHaveStyle({ overflowWrap: 'break-word', padding: '2px 6px' });
+            container.querySelector('table').setAttribute('data-tight', '');
+            // A fifth of the text's size at the sides, which is 16 pixels on this page.
+            expect(cell).toHaveStyle({ padding: '1px 3.2px' });
         });
     });
 

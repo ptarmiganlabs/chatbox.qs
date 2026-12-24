@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { runExport } from '../../src/export/run-export';
+import { layOutTables } from '../helpers/table-layout';
 
 const ada = { key: 'Ada', label: 'Ada', color: '#4477aa' };
 
@@ -38,6 +39,42 @@ const VIEW = {
         '--cqs-font-family': "'QlikView Sans', sans-serif",
     },
 };
+
+/** Two messages with a table that is too wide for a message of 150 pixels, unless it is fitted to it. */
+const TABLES = {
+    ...VIEW,
+    conversation: {
+        ...VIEW.conversation,
+        messages: ['1', '2'].map((id) =>
+            message(
+                id,
+                '| Region | Rows | Before |\n|---|---|---|\n| North | 1,204,551 | 1,250,000 |',
+                {
+                    bodyFormat: 'markdown',
+                }
+            )
+        ),
+    },
+};
+
+/** Tell of each table in a page whether it was fitted to its message. */
+const fitted = (page) =>
+    [...page.querySelectorAll('.cx-body table')].map((table) => table.hasAttribute('data-tight'));
+
+/**
+ * Let the frame an export is drawn in answer what jsdom cannot.
+ *
+ * @param {function(Window): void} prepare - Gets the frame's window as soon as there is one.
+ * @returns {void}
+ */
+function onFrame(prepare) {
+    const open = document.body.appendChild.bind(document.body);
+    vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+        open(node);
+        if (node.contentWindow) prepare(node.contentWindow);
+        return node;
+    });
+}
 
 /** Catch what is saved: the file's name and its content. */
 function catchSaves() {
@@ -99,6 +136,20 @@ describe('runExport as HTML', () => {
         expect(await saved[1].blob.text()).not.toContain('Starts partway');
     });
 
+    it('fits the tables in messages, laid out as the file will be', async () => {
+        let frame;
+        onFrame((win) => {
+            frame = win.document;
+            layOutTables(150, win);
+        });
+        await runExport({ view: TABLES, choice: { format: 'html', lane: null } });
+        const file = await saved[0].blob.text();
+        expect(fitted(new DOMParser().parseFromString(file, 'text/html'))).toEqual([true, true]);
+        expect(frame.compatMode).toBe('CSS1Compat');
+        // The screen's own scale is undone while the tables are measured, and is no business of the file's.
+        expect(file).not.toContain('zoom: 1');
+    });
+
     it('answers null with nothing to export, and saves nothing', async () => {
         const empty = { ...VIEW, conversation: { ...VIEW.conversation, messages: [] } };
         expect(await runExport({ view: empty, choice: { format: 'html' } })).toBeNull();
@@ -130,12 +181,7 @@ describe('runExport as PDF', () => {
     it('prints on paper of a colour, whatever the theme’s background is', async () => {
         // jsdom cannot print: stand in for the frame's window, which is all this needs of it.
         const print = vi.fn();
-        const open = document.body.appendChild.bind(document.body);
-        vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
-            open(node);
-            if (node.contentWindow) Object.assign(node.contentWindow, { print, focus: vi.fn() });
-            return node;
-        });
+        onFrame((win) => Object.assign(win, { print, focus: vi.fn() }));
         const notice = await runExport({ view: VIEW, choice: { format: 'pdf', lane: null } });
         expect(notice).toEqual({ level: 'info', text: 'Opened the print dialog for 2 messages' });
         expect(print).toHaveBeenCalledTimes(1);
@@ -146,6 +192,16 @@ describe('runExport as PDF', () => {
         // Laid out as it always was, not as an image is: its text would come out smaller (GOTCHAS 65).
         expect(paper.compatMode).toBe('BackCompat');
         expect(paper.documentElement.style.zoom || '').toBe('');
+    });
+
+    it('fits the tables in messages before it prints', async () => {
+        let printed;
+        onFrame((win) => {
+            layOutTables(150, win);
+            Object.assign(win, { focus: vi.fn(), print: () => (printed = fitted(win.document)) });
+        });
+        await runExport({ view: TABLES, choice: { format: 'pdf', lane: null } });
+        expect(printed).toEqual([true, true]);
     });
 });
 
@@ -167,10 +223,12 @@ describe('runExport as PNG', () => {
      * @param {object} [options] - What, how, and on what screen.
      * @param {object} [options.view] - The conversation.
      * @param {string} [options.shape] - 'tall' or 'slides'.
-     * @param {object} [options.heights] - Heights that differ from HEIGHTS.
+     * @param {object} [options.heights] - Heights that differ from HEIGHTS, or functions that answer one for
+     *     an element.
      * @param {number} [options.lines] - How many lines each message has, 21 tall, the first 13 below its head.
      * @param {string} [options.vendor] - The browser's `navigator.vendor`.
      * @param {number} [options.ratio] - Its `devicePixelRatio`.
+     * @param {number} [options.room] - How wide a table in a message can be.
      * @returns {Promise<{notice: object, drawn: Array<{frame: object, svg: Document}>}>} The notice, and for
      *     each image how the frame it was measured in is laid out, and what is drawn.
      */
@@ -181,30 +239,29 @@ describe('runExport as PNG', () => {
         lines = 0,
         vendor = 'Google Inc.',
         ratio = 1,
+        room = 1000,
     } = {}) {
         const answers = { ...HEIGHTS, ...heights };
         const drawn = [];
-        const open = document.body.appendChild.bind(document.body);
-        vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
-            open(node);
-            const win = node.contentWindow;
-            if (win) {
-                win.devicePixelRatio = ratio;
-                Object.defineProperty(win.navigator, 'vendor', { value: vendor });
-                win.getComputedStyle = ({ classList }) => ({ height: answers[classList[0]] ?? '' });
-                // A box is in the pixels of the frame, which is zoomed to undo the screen's own scale.
-                const box = (top, height) => ({
-                    top: (100 + top) / ratio,
-                    bottom: (100 + top + height) / ratio,
-                    height: height / ratio,
-                    width: 300,
-                });
-                win.Element.prototype.getBoundingClientRect = () =>
-                    box(0, parseFloat(answers['cx-msg']));
-                win.Range.prototype.getClientRects = () =>
-                    Array.from({ length: lines }, (_, line) => box(13 + line * 21, 21));
-            }
-            return node;
+        onFrame((win) => {
+            layOutTables(room, win);
+            win.devicePixelRatio = ratio;
+            Object.defineProperty(win.navigator, 'vendor', { value: vendor });
+            win.getComputedStyle = (element) => {
+                const answer = answers[element.classList[0]] ?? '';
+                return { height: typeof answer === 'function' ? answer(element) : answer };
+            };
+            // A box is in the pixels of the frame, which is zoomed to undo the screen's own scale.
+            const box = (top, height) => ({
+                top: (100 + top) / ratio,
+                bottom: (100 + top + height) / ratio,
+                height: height / ratio,
+                width: 300,
+            });
+            win.Element.prototype.getBoundingClientRect = () =>
+                box(0, parseFloat(answers['cx-msg']));
+            win.Range.prototype.getClientRects = () =>
+                Array.from({ length: lines }, (_, line) => box(13 + line * 21, 21));
         });
         document.defaultView.Image = class {
             /** Takes the SVG, as an image does when it is given its address. */
@@ -291,6 +348,32 @@ describe('runExport as PNG', () => {
         const { notice, drawn } = await draw({ heights: { 'cx-row': '9000px' } });
         expect(notice.text).toBe('Saved 2 messages as 2 images in a zip');
         expect(drawn.map(({ svg }) => svg.querySelectorAll('.cx-msg').length)).toEqual([1, 1]);
+    });
+
+    describe('with tables in its messages', () => {
+        /** Rows as tall as a table makes them: far lower once it fits its message. */
+        const row = (low, high) => (element) =>
+            element.querySelector('[data-tight]') ? low : high;
+
+        it('fits them before it measures how much an image can hold', async () => {
+            const heights = { 'cx-row': row('400px', '9000px') };
+            const { notice, drawn } = await draw({ view: TABLES, heights, room: 150 });
+            expect(notice.text).toBe('Saved 2 messages as an image');
+            expect(drawn.map(({ svg }) => fitted(svg))).toEqual([[true, true]]);
+        });
+
+        it('fits them on every image, a slide that shrinks included', async () => {
+            const tall = { 'cx-row': '9000px' };
+            const images = (await draw({ view: TABLES, heights: tall, room: 150 })).drawn;
+            expect(images.map(({ svg }) => fitted(svg))).toEqual([[true], [true]]);
+            vi.restoreAllMocks();
+            mockCanvas();
+            const heights = { 'cx-sheet': '908px' };
+            const [{ svg }] = (await draw({ view: TABLES, shape: 'slides', heights, room: 150 }))
+                .drawn;
+            expect(svg.querySelector('.cx-sheet').getAttribute('style')).toMatch(/zoom: 0\.5;/);
+            expect(fitted(svg)).toEqual([true, true]);
+        });
     });
 
     describe('with a message too long for one image', () => {

@@ -4,6 +4,9 @@ import BubbleBody from '../../src/ui/BubbleBody';
 import { categoryStyles } from '../../src/highlight/category-styles';
 import { createConversationHighlighter } from '../../src/highlight/conversation-highlights';
 import { createDescriber } from '../../src/highlight/marks';
+import { EXPORT_CSS } from '../../src/export/export-styles';
+import styles from '../../src/ui/chat.module.css';
+import { afterOf, applyCss, objectCss } from '../helpers/stylesheet';
 
 const OPTIONS = { caseSensitive: false, wholeValues: true, flexibleWhitespace: true };
 
@@ -53,6 +56,38 @@ describe('BubbleBody markdown with highlights', () => {
         // The formatting stays: the first piece is still bold.
         expect(container.querySelector('strong mark')).toBe(marks[0]);
     });
+
+    it.each([
+        ['the object', styles.root, objectCss()],
+        ['an export', 'cx-page', EXPORT_CSS],
+    ])(
+        'lets a label in a table of %s go below its value, which stays on one line',
+        (_, page, css) => {
+            applyCss(css);
+            const body = 'It read 58,892 rows\n\n| Rows |\n|---|\n| 58,892 |';
+            const highlights = highlightsOf(body, [{ value: '58,892', category: 'count' }]);
+            const { container } = render(
+                <div className={page} data-labels="true">
+                    <div className="cx-body">
+                        <BubbleBody
+                            body={body}
+                            format="markdown"
+                            highlights={highlights}
+                            drawn={2}
+                            describe={() => ({ label: 'Number of rows' })}
+                        />
+                    </div>
+                </div>
+            );
+            const [inText, inTable] = [...container.querySelectorAll('mark')].map(afterOf);
+            expect(container.querySelector('td')).toHaveStyle({ whiteSpace: 'nowrap' });
+            expect(inTable).toMatchObject({ 'white-space': 'normal', 'margin-left': '2px' });
+            // The space is where the line can end.
+            expect(inTable.content).toMatch(/^(["']) \1 attr\(data-label\)$/);
+            expect(inText).toMatchObject({ 'margin-left': '5px' });
+            expect(inText).not.toHaveProperty('white-space');
+        }
+    );
 
     it('never marks a value across two paragraphs or list items', () => {
         const { container } = renderBody('- New\n- York', [{ value: 'New York', category: null }]);

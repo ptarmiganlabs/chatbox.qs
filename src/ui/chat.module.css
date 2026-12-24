@@ -483,6 +483,14 @@
 .bodyMarkdown td {
     border: 1px solid var(--cqs-border, #d9d9d9);
     padding: 2px 6px;
+    /* The bubble's own rule would let a column shrink to a letter. A table that is too wide without it is
+       for fitTables() to fit (GOTCHAS 68). */
+    overflow-wrap: break-word;
+}
+
+.bodyMarkdown table[data-tight] th,
+.bodyMarkdown table[data-tight] td {
+    padding: 1px 0.2em;
 }
 
 .bodyMissing {
@@ -714,6 +722,15 @@
     font-weight: 600;
     -webkit-user-select: none;
     user-select: none;
+}
+
+/* In a table a label may go below its value. The value can be a number, which stays on one line, and with
+   the label beside it the column would take the room of the others. */
+.root[data-labels='true'] .bodyMarkdown th .mark[data-label]::after,
+.root[data-labels='true'] .bodyMarkdown td .mark[data-label]::after {
+    content: ' ' attr(data-label);
+    margin-left: 2px;
+    white-space: normal;
 }
 
 .find,

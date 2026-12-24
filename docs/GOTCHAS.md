@@ -1117,3 +1117,48 @@ image", at 100%, 125% and 200%; `test/component/export-document.test.jsx`, "show
 is on the image". jsdom lays nothing out, so their lines are made up. After a change to the export's styles, export a
 message of 100 lines with a table, a code block and highlights in it as slides, and read across the cuts: no line is
 missing, halved or there twice, and no image starts with the end of a highlight._
+
+## 68. A table is as narrow as a letter per column, or as wide as its longest words
+
+A bubble has `overflow-wrap: anywhere`, so that a long address in it wraps. In a table the rule does more. A browser
+counts the places where a word may be split when it works out how narrow a column can be, so a column could be as
+narrow as one letter. A table without room for all its text then took it from the short columns: next to a long note
+a column of row counts was two digits wide, and 58892 stood there as 58, 89 and 2. The sheet did this from 0.3.0 to
+1.2.1, and exports from 1.0.0.
+
+`overflow-wrap: break-word` does not count those places. Columns are then as wide as their longest word, and a table
+with many of them sticks out of its message. **CSS has nothing in between**: it cannot say "whole words, as long as
+they fit". A box that scrolls is no way out, because an image and a PDF cannot be scrolled, and stepping through
+highlights would stop at one that is out of sight.
+
+So both stylesheets keep the words in a table whole, and `src/ui/fit-tables.js` measures which tables are too wide
+for that. It then does one thing after the other until they fit: less space around the words, long addresses split,
+smaller text, words split, and numbers split last. What cost time:
+
+- **Nothing but the row tells that there is room again.** A bubble is as wide as what is in it, so once a table was
+  made smaller, neither of them grows with the list.
+- **Look at all the tables of an export before changing one.** Fitted one by one, each table has the whole export
+  laid out again. 3,000 tables took 6 seconds that way, and 0.6 together.
+- **An export's tables have to be measured as they will be read**: with its fonts loaded, and in a frame laid out like
+  the file. Without a doctype, tables start over from a larger text size (entry 65).
+- **A category's label is not in the text of a cell, but it is in its width.** It is generated content, and the
+  `nowrap` that keeps a number on one line reached it as well. The column was then as wide as the number and its
+  whole label, and the note beside it got one word on each line. In a table a label starts with a space and may wrap,
+  so it goes below its value.
+- **The first lane of an export is 24 pixels wider than the others**, which have a gap on their left. A table that is
+  whole there can be split in the next lane, so look at them all.
+- **The page of an export is a table too**, and the rules for its cells reached the tables in messages. Every column
+  after the first had 18 pixels too much on its left, and column headings were not bold. Rules for the page's own
+  cells name the row they are in: `.cx-row > td`, never `.cx-board td`.
+
+**Rule:** never let a column shrink below its longest word without measuring that the table needs it. A word cut in
+two can still be read, but a number cut in two reads as two numbers.
+
+_Guard: `test/unit/fit-tables.test.js`; `test/component/bubble-body.test.jsx`, "a table"; `test/unit/run-export.test.js`,
+one test for each kind of file; `test/component/export-document.test.jsx`, "gives a table in a message the look it has
+in the object, not that of the page around it"; `test/component/markdown-highlights.test.jsx`, "lets a label in a table
+of the object go below its value, which stays on one line". jsdom lays nothing out, so `test/helpers/table-layout.js`
+works out the widths of columns as a browser does, with letters that are all as wide. jsdom also ignores which selector
+is the more specific, so the test of an export's page lists the rules that match instead. After a change, look at a
+table of five columns with a long text in one of them, in an object 300 pixels wide and in every lane of an export of
+three conversations._
