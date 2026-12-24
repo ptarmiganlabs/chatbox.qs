@@ -59,4 +59,8 @@ There is no setting for this.
   narrower, so the same text has more lines.
 - Checked with a test page that runs the export in Chrome and in Safari's engine, and compares every image with the
   same message drawn in one piece: running text, a log, Markdown with tables and code, one word without a space,
-  empty lines and several scripts, in Chrome at 100% to 200%. Not yet tried in Qlik Sense itself.
+  empty lines and several scripts, in Chrome at 100% to 200%.
+- Tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome: a message of 120 lines as slides, one of 900 lines
+  as slides and as one tall image, one with a list, a code block and a table, and a long message in one of four
+  conversations side by side. Every line was there once, and every image ended with the date. In 1.2.1 the same
+  messages lost between 74 and 502 lines.

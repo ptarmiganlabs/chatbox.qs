@@ -1097,6 +1097,11 @@ What cost time:
 - **The lowest place between two lines is not empty when a table or a code block comes next.** Its border or its
   background starts there, and was left as a hairline at the foot of the image. The edges of `pre`, `table`, `th` and
   `td` belong to the line next to them.
+- **A highlight can end below its line.** It is as tall as the font, with its underline in two pixels of padding under
+  that. The font of Qlik Sense is 18 pixels tall in a line of 21, so the underline ends half a pixel below the line,
+  and the next image started with a thin coloured line. A cut now moves clear of it, but no more than two pixels, to
+  stay clear of the letters as well. Our test page never showed this, because its fonts were lower: test with one that
+  is as tall for its size.
 - **Boxes are measured to a 64th of a pixel, and a screen at 125% adds noise.** A cut is rounded down to a whole pixel
   of the image with that much to spare, and never made twice in the same gap: a picture taller than an image had left
   a strip one pixel high on an image of its own.
@@ -1110,5 +1115,5 @@ _Guard: `test/unit/message-cuts.test.js`; `test/unit/export-files.test.js`, "cut
 one image", which also cuts 500 made-up conversations; `test/unit/run-export.test.js`, "with a message too long for one
 image", at 100%, 125% and 200%; `test/component/export-document.test.jsx`, "shows only the part of a long message that
 is on the image". jsdom lays nothing out, so their lines are made up. After a change to the export's styles, export a
-message of 100 lines with a table and a code block in it as slides, and read across the cuts: no line is missing, halved
-or there twice._
+message of 100 lines with a table, a code block and highlights in it as slides, and read across the cuts: no line is
+missing, halved or there twice, and no image starts with the end of a highlight._

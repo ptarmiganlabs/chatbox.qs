@@ -5,6 +5,7 @@
  * lists, tables and pictures as well as text, in more than one size, so its lines are not counted: they are
  * read from the layout, in the frame the export is drawn in.
  */
+import { IMAGE_SCALE } from './png-parts';
 
 /** How many lines a cut leaves together at the least, before it and after it, as a browser does in print. */
 const LINES_TOGETHER = 2;
@@ -15,24 +16,55 @@ const ROUNDING = 2;
 /** How far something has to reach into a line, in CSS pixels, to stay with it. */
 const JOINED = 2 * ROUNDING;
 
+/** The most a cut moves, in CSS pixels, to keep clear of a highlight. Further into a line it could meet letters. */
+const CLEAR = 2;
+
+/**
+ * Find the gap between two lines, clear of their highlights.
+ *
+ * A highlight is as tall as its font, with its underline below that. In a font that nearly fills its line, as the
+ * one of Qlik Sense does, the underline ends just over the edge of the line. A cut on that edge would leave the end
+ * of it on the next image, as a thin coloured line.
+ *
+ * @param {{bottom: number, foot: number}} above - Where the upper line ends, and its lowest highlight.
+ * @param {{top: number, head: number}} below - Where the lower line starts, and its highest highlight.
+ * @returns {{from: number, to: number}} The gap: from the foot of the one to the head of the other.
+ */
+function gapBetween({ bottom, foot }, { top, head }) {
+    // The first whole pixel of the image under it. A box is measured to about a 64th of a pixel.
+    const under = Math.ceil((foot - 1 / 32) * IMAGE_SCALE) / IMAGE_SCALE;
+    let to = top;
+    // Where both reach over the edge there is no place clear of both, and the edge is as good as any.
+    if (under > top && head >= top) to = Math.min(top + CLEAR, under);
+    else if (under <= top && head < top) to = Math.max(top - CLEAR, head);
+    return { from: Math.min(Math.max(bottom, under), to), to };
+}
+
 /**
  * Find the gaps between the lines of a message.
  *
  * @param {Array<{top: number, bottom: number}>} boxes - Where each piece of its text is, and each picture.
+ * @param {Array<{top: number, bottom: number}>} [marks] - Where each piece of a highlight is.
  * @returns {Array<{from: number, to: number}>} The gaps it can be cut in, from the top: each from the foot of
  *     a line to the head of the next one, which is often the same place.
  */
-export function gapsBetween(boxes) {
+export function gapsBetween(boxes, marks = []) {
     const lines = [];
     for (const { top, bottom } of [...boxes].sort((a, b) => a.top - b.top)) {
         const line = lines[lines.length - 1];
         // Pieces side by side make one line, such as the words around a mark, or the cells of a table.
         if (line && top < line.bottom - ROUNDING) line.bottom = Math.max(line.bottom, bottom);
-        else lines.push({ top, bottom });
+        else lines.push({ top, bottom, head: Infinity, foot: -Infinity });
     }
-    const gaps = lines
-        .slice(1)
-        .map(({ top }, index) => ({ from: Math.min(lines[index].bottom, top), to: top }));
+    if (lines.length < 2) return [];
+    // A highlight belongs to the line its middle is in.
+    let at = 0;
+    for (const { top, bottom } of [...marks].sort((a, b) => a.top + a.bottom - b.top - b.bottom)) {
+        while (lines[at + 1]?.top < (top + bottom) / 2) at += 1;
+        lines[at].head = Math.min(lines[at].head, top);
+        lines[at].foot = Math.max(lines[at].foot, bottom);
+    }
+    const gaps = lines.slice(1).map((line, index) => gapBetween(lines[index], line));
     const kept = gaps.slice(LINES_TOGETHER - 1, 1 - LINES_TOGETHER);
     return kept.length > 0 ? kept : gaps;
 }
@@ -102,9 +134,19 @@ function measureMessage(message) {
     // A box is in the pixels of the frame, which can be zoomed. A style is in the export's own.
     const drawn = message.getBoundingClientRect();
     const scale = drawn.height > 0 ? height / drawn.height : 1;
+    /**
+     * Say how far down the message a point of the frame is.
+     *
+     * @param {number} y - The point.
+     * @returns {number} How far below its head, in the export's own pixels.
+     */
+    const place = (y) => (y - drawn.top) * scale - pad;
     const body = message.querySelector('.cx-body');
-    const boxes = body ? boxesOf(body, (y) => (y - drawn.top) * scale - pad) : [];
-    return { pad, height: height - pad, gaps: gapsBetween(boxes) };
+    if (!body) return { pad, height: height - pad, gaps: [] };
+    const marks = [...body.querySelectorAll('mark')]
+        .flatMap((mark) => [...mark.getClientRects()])
+        .map(({ top, bottom }) => ({ top: place(top), bottom: place(bottom) }));
+    return { pad, height: height - pad, gaps: gapsBetween(boxesOf(body, place), marks) };
 }
 
 /**

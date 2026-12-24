@@ -37,6 +37,73 @@ describe('finding the gaps between the lines of a message', () => {
     });
 });
 
+describe('keeping a cut clear of the highlights', () => {
+    /** Where a message of six lines can be cut, with these highlights in it. */
+    const cuts = (...marks) =>
+        at(
+            gapsBetween(
+                lines(6),
+                marks.map(([top, bottom]) => ({ top, bottom }))
+            )
+        );
+
+    it('stays between two lines whose highlights end inside them', () => {
+        expect(cuts([42, 58], [62, 80])).toEqual([40, 60, 80]);
+    });
+
+    it('goes below an underline that ends over the edge of its line', () => {
+        // As in Qlik Sense: a highlight starts 1.5 below the head of its line, and ends 0.5 below its foot.
+        expect(cuts([41.5, 60.5], [61.5, 80.5])).toEqual([40, 60.5, 80.5]);
+    });
+
+    it('goes below it to a whole pixel of the image, of which there are two in every pixel', () => {
+        expect(cuts([41, 60.2])).toEqual([40, 60.5, 80]);
+        expect(cuts([41, 60.7])).toEqual([40, 61, 80]);
+        // A box is measured a little off now and then.
+        expect(cuts([41, 60.515625])).toEqual([40, 60.5, 80]);
+    });
+
+    it('goes above a highlight that starts over the edge of its line', () => {
+        expect(cuts([59.5, 78])).toEqual([40, 59.5, 80]);
+    });
+
+    it('stays between the lines when both highlights reach over the edge', () => {
+        expect(cuts([41, 60.5], [59.5, 78])).toEqual([40, 60, 80]);
+    });
+
+    it('never goes further into a line than where its letters can be', () => {
+        expect(cuts([41, 68])).toEqual([40, 62, 80]);
+        expect(cuts([52, 82])).toEqual([40, 58, 82]);
+    });
+
+    it('goes by the highlight that reaches furthest, in any order', () => {
+        expect(cuts([61.5, 80.5], [42, 59], [41, 61], [41.5, 60.5])).toEqual([40, 61, 80.5]);
+        expect(cuts([59, 78], [61, 79])).toEqual([40, 59, 80]);
+        // A small one low in the third line, and a tall one in the fourth line that starts higher.
+        expect(cuts([54, 61], [53, 75])).toEqual([40, 60, 80]);
+    });
+
+    it('leaves out what a highlight takes of the space between two paragraphs', () => {
+        const paragraphs = [...lines(3), ...lines(3, 66)];
+        const marks = [
+            { top: 41, bottom: 61.3 },
+            { top: 64.5, bottom: 85 },
+        ];
+        expect(at(gapsBetween(paragraphs, marks))).toEqual([40, [61.5, 64.5], 86]);
+    });
+
+    it('goes by the whole pixels of the image, when a line does not end on one', () => {
+        // On the edge itself, 60.3, an image would end at 60, a little above the end of this underline.
+        const [, gap] = gapsBetween(lines(6, 0.3), [{ top: 41.5, bottom: 60.2 }]);
+        expect(gap).toEqual({ from: 60.5, to: 60.5 });
+    });
+
+    it('has nowhere to cut one line, highlighted or not', () => {
+        expect(gapsBetween(lines(1), [{ top: 1, bottom: 21 }])).toEqual([]);
+        expect(gapsBetween([], [{ top: 1, bottom: 21 }])).toEqual([]);
+    });
+});
+
 describe('measuring the messages of a row', () => {
     /** How many pixels of the frame a pixel of the export takes. */
     let zoom;
@@ -76,6 +143,9 @@ describe('measuring the messages of a row', () => {
         };
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
             return boxes(this.dataset.box)[0];
+        });
+        vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function pieces() {
+            return boxes(this.dataset.box);
         });
     });
     afterEach(() => {
@@ -162,6 +232,14 @@ describe('measuring the messages of a row', () => {
                 <p data-lines="${text(4, 190)}">Text</p>`)
         );
         expect(at(cell.gaps)).toEqual([[60, 66], 110, 130]);
+    });
+
+    it('keeps clear of the highlights, each piece of one that goes on in the next line too', () => {
+        const body = `<p data-lines="${text(6, 120)}">Text with a
+            <mark data-box="161.5 180.5, 181.5 200.5"><b>highlight</b></mark></p>`;
+        expect(at(cellsOf(row(body))[0].gaps)).toEqual([60, 80.5, 100.5]);
+        zoom = 0.5;
+        expect(at(cellsOf(row(body))[0].gaps)).toEqual([60, 80.5, 100.5]);
     });
 
     it('has nowhere to cut a message without text', () => {
