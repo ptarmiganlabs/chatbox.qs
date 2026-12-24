@@ -1,3 +1,19 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#52, into the site's preview branch. Goran approved the pages on
+the preview on 2026-12-24. The v1.2, v1.1 and v1.0 lines: 0.6 has no such export.
+Pages: Troubleshooting, a new entry, "Messages are missing at the end of a PNG", and a line that leads there under
+"Messages are missing". Copying and exporting, under "PNG": in v1.1 and v1.0 a warning; in v1.2 that every image
+ends with the date, a 1.2.1 gate, and how long a single message can be. Under "PDF" in v1.2, that a message longer
+than a page is split.
+Corrected: the draft says that slide-sized images had every message. They could lose some too, mostly with
+conversations side by side. Checked on 2026-12-24 with the export code of 1.0.0, 1.1.1 and 1.2.0 in Chrome: 3,381
+images, 67 of them with a message lost or cut off, and the date on none of those 67. In 1.2.1, 2,489 images from
+the same kinds of export had every message and every date.
+Added: one very long message is cut off, in 1.2.1 as before, on a slide from about 90 lines and in a tall image
+from about 750. The page says 80 for a slide, where the date below it still has its room.
+Left out: how close the date came to the bottom of a slide, and that a long conversation can take more slides now.
+-->
+
 # One tall image now holds every message
 
 _Requires Chatbox.qs 1.2.1 or later._
