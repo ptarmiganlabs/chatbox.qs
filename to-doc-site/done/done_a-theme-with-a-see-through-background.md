@@ -1,3 +1,17 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#51, into the site's preview branch. Goran approved the pages on
+the preview on 2026-12-24. All four version lines, since every release up to 1.2.0 has the fault.
+Pages: Troubleshooting, a new entry, "Messages are hard to read in some themes". In v1.2 it is for readers of an
+older version; in v1.1, v1.0 and v0.6 it says what happens there, and that 1.2.1 fixes it. In v0.6 it leaves out
+the export dialog and the PNG, which came with 1.0.0. Copying and exporting, v1.2 only: "A solid page" and a
+1.2.1 gate under "How it looks", and a link there from Transparent background under "PNG".
+Differences from the draft: one entry about what a reader sees, themes with light text included, instead of a
+list of what changed. Left out: Qlik Sense's own Download as..., colours that are only partly see-through, the
+heading of the details, and the details beside the conversation.
+Seen in Qlik Sense with the released 1.2.1 on 2026-12-23, where the draft had it from a test page only: a theme
+with light text and a transparent background, on sheets of three colours, and the names in an export.
+-->
+
 # Messages no longer show through the day, the details and the dialogs in Sense Classic
 
 _Requires Chatbox.qs 1.2.1 or later._

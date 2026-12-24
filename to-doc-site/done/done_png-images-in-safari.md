@@ -1,3 +1,19 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#53, into the site's preview branch. Goran approved the pages on
+the preview on 2026-12-24. The v1.2, v1.1 and v1.0 lines: 0.6 has no such export.
+Pages: Troubleshooting, a new entry, "Bubbles are small and out of place in a PNG". Copying and exporting, under
+"PNG": in v1.2 the 1.2.1 gate is a list of two; in v1.1 and v1.0 one warning covers both faults. Under "PDF", a line
+about Safari in all three.
+Added, since the older pages send readers to PDF: in Safari the conversations' names are only on a PDF's first page,
+and the date only on its last. The page had said that they repeat on every page. Safari prints a table's head and
+foot once (WebKit bug 17205). Conversations side by side need landscape chosen in the print dialog, which this
+draft had left open.
+Checked on 2026-12-24 in the engine of Safari 27.2 with the export code of 1.0.0, 1.1.1, 1.2.0 and 1.2.1: PNG,
+PDF through the export's own call to the print dialog, and HTML. Not in Safari itself, nor on an iPad or iPhone. The
+pages say that the last two are untested.
+Left out: that images from Chrome and Edge, and Qlik Sense's own Download as..., are as they were.
+-->
+
 # PNG images made in Safari now look right
 
 _Requires Chatbox.qs 1.2.1 or later._
