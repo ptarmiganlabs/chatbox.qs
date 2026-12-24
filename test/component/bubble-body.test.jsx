@@ -139,6 +139,8 @@ describe('BubbleBody markdown', () => {
             container.querySelector('table').setAttribute('data-tight', '');
             // A fifth of the text's size at the sides, which is 16 pixels on this page.
             expect(cell).toHaveStyle({ padding: '1px 3.2px' });
+            container.querySelector('table').setAttribute('data-tight', 'most');
+            expect(cell).toHaveStyle({ padding: '1px 1.6px' });
         });
     });
 

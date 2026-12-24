@@ -66,9 +66,11 @@ const WAYS = [
     shrink(0.9),
     shrink(0.8),
     shrink(0.7),
+    // The last of the space beside the words, before any of them is split.
+    (table) => () => table.setAttribute('data-tight', 'most'),
     // A word that is cut in two can still be read. A number cut in two reads as two numbers.
     (table) => split(table, 3, (words) => !words.some(isNumber)),
-    shrink(0.6),
+    shrink(0.55),
     (table) => split(table, 0, () => true),
 ];
 

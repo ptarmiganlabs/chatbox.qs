@@ -161,6 +161,8 @@ describe('ExportDocument', () => {
         // Smaller text takes the space around it along: 0.2em of the 14 pixels of the page.
         container.querySelector('.cx-body table').setAttribute('data-tight', '');
         expect(container.querySelector('.cx-body td')).toHaveStyle({ padding: '1px 2.8px' });
+        container.querySelector('.cx-body table').setAttribute('data-tight', 'most');
+        expect(container.querySelector('.cx-body td')).toHaveStyle({ padding: '1px 1.4px' });
     });
 
     it('shows a picture where it can be drawn, and initials where it cannot', () => {

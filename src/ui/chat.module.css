@@ -493,6 +493,11 @@
     padding: 1px 0.2em;
 }
 
+.bodyMarkdown table[data-tight='most'] th,
+.bodyMarkdown table[data-tight='most'] td {
+    padding: 1px 0.1em;
+}
+
 .bodyMissing {
     font-style: italic;
     color: var(--cqs-muted, #6c6c6c);
@@ -731,6 +736,22 @@
     content: ' ' attr(data-label);
     margin-left: 2px;
     white-space: normal;
+}
+
+/* A browser does not count the sides of the box when it breaks a line, so the box can reach out of its cell. In a
+   tight table that would be over the text of the next one. The box is narrower there, and its cell has room for
+   both of its sides. */
+.root[data-labels='true'] .bodyMarkdown table[data-tight] .mark:not([data-cut-start]) {
+    padding-left: 1px;
+}
+
+.root[data-labels='true'] .bodyMarkdown table[data-tight] .mark:not([data-cut-end]) {
+    padding-right: 1px;
+}
+
+.root[data-labels='true'] .bodyMarkdown table[data-tight] th:has(.mark),
+.root[data-labels='true'] .bodyMarkdown table[data-tight] td:has(.mark) {
+    padding: 1px 3px;
 }
 
 .find,

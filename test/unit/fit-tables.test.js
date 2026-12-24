@@ -22,14 +22,14 @@ function draw(...rows) {
 
 /** Say what was done to a table to make it fit. */
 const done = (table) => ({
-    tight: table.hasAttribute('data-tight'),
+    tight: table.getAttribute('data-tight'),
     size: table.style.fontSize,
     split: [...table.querySelectorAll('td')]
         .filter((cell) => cell.style.overflowWrap === 'anywhere')
         .map((cell) => cell.textContent),
 });
 
-const NOTHING = { tight: false, size: '', split: [] };
+const NOTHING = { tight: null, size: '', split: [] };
 const MONTHS = ['North', '12,450', '13,100', '11,980'];
 const LINK = ['4711', 'https://support.example.com/tickets/4711', 'Ada'];
 const TAX = ['Die Umsatzsteuervoran', '1,250,000', '1,312,500'];
@@ -58,27 +58,35 @@ describe('fitTables', () => {
     });
 
     it('takes space from around the words first, and makes the text smaller after that', () => {
-        expect(fitted(MONTHS, 200)).toEqual({ ...NOTHING, tight: true });
+        expect(fitted(MONTHS, 200)).toEqual({ ...NOTHING, tight: '' });
         const sizes = [170, 150, 130].map((room) => fitted(MONTHS, room));
         expect(sizes).toEqual([
-            { tight: true, size: 'max(9px, 0.9em)', split: [] },
-            { tight: true, size: 'max(9px, 0.8em)', split: [] },
-            { tight: true, size: 'max(9px, 0.7em)', split: [] },
+            { tight: '', size: 'max(9px, 0.9em)', split: [] },
+            { tight: '', size: 'max(9px, 0.8em)', split: [] },
+            { tight: '', size: 'max(9px, 0.7em)', split: [] },
         ]);
     });
 
     it('splits a long address before it makes the text smaller, and nothing beside it', () => {
-        expect(fitted(LINK, 200)).toEqual({ tight: true, size: '', split: [LINK[1]] });
+        expect(fitted(LINK, 200)).toEqual({ tight: '', size: '', split: [LINK[1]] });
+    });
+
+    it('takes the last of the space before it splits a word', () => {
+        expect(fitted(TAX, 180)).toEqual({ tight: 'most', size: 'max(9px, 0.7em)', split: [] });
     });
 
     it('splits words before numbers, whatever the size', () => {
         const [word, ...numbers] = TAX;
-        expect(fitted(TAX, 140)).toEqual({ tight: true, size: 'max(9px, 0.7em)', split: [word] });
+        expect(fitted(TAX, 140)).toEqual({ tight: 'most', size: 'max(9px, 0.7em)', split: [word] });
         // The text is made as small as it gets before a number is cut in two.
-        expect(fitted(TAX, 120)).toEqual({ tight: true, size: 'max(9px, 0.6em)', split: [word] });
+        expect(fitted(TAX, 115)).toEqual({
+            tight: 'most',
+            size: 'max(9px, 0.55em)',
+            split: [word],
+        });
         expect(fitted(TAX, 80)).toEqual({
-            tight: true,
-            size: 'max(9px, 0.6em)',
+            tight: 'most',
+            size: 'max(9px, 0.55em)',
             split: [word, ...numbers],
         });
     });
@@ -119,7 +127,7 @@ describe('fitTables', () => {
         const table = draw(MONTHS);
         table.parentElement.style.paddingLeft = '30px';
         fitTables([table]);
-        expect(done(table).tight).toBe(true);
+        expect(done(table).tight).toBe('');
     });
 
     it('starts over, so a table has nothing left of it once there is room', () => {
@@ -138,7 +146,7 @@ describe('fitTables', () => {
             draw([MONTHS, LINK, TAX][index % 3])
         );
         fitTables(tables);
-        expect(done(tables[0])).toEqual({ tight: true, size: 'max(9px, 0.7em)', split: [] });
+        expect(done(tables[0])).toEqual({ tight: '', size: 'max(9px, 0.7em)', split: [] });
         expect(done(tables[1]).split).toEqual([LINK[1]]);
         expect(done(tables[2]).split).toEqual([TAX[0]]);
         // One for each thing that can be done, whatever the number of tables.

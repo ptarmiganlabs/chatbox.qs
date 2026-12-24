@@ -1133,7 +1133,10 @@ highlights would stop at one that is out of sight.
 
 So both stylesheets keep the words in a table whole, and `src/ui/fit-tables.js` measures which tables are too wide
 for that. It then does one thing after the other until they fit: less space around the words, long addresses split,
-smaller text, words split, and numbers split last. What cost time:
+smaller text, words split, and numbers split last. `WAYS` there has all of them in order. Try another order on many
+tables before changing it. With the smallest text before the splitting of words, an object 300 or 420 pixels wide had
+as many split words as before. An HTML file with three conversations had 6% fewer, but twice as many tables with the
+smallest text. What cost time:
 
 - **Nothing but the row tells that there is room again.** A bubble is as wide as what is in it, so once a table was
   made smaller, neither of them grows with the list.
@@ -1145,6 +1148,10 @@ smaller text, words split, and numbers split last. What cost time:
   `nowrap` that keeps a number on one line reached it as well. The column was then as wide as the number and its
   whole label, and the note beside it got one word on each line. In a table a label starts with a space and may wrap,
   so it goes below its value.
+- **The box of a label can reach out of its cell.** It is drawn again on every line (`box-decoration-break: clone`),
+  but when Chrome breaks a line it does not count the closing side of the box, and Safari's engine counts neither. In
+  a tight table the box would then cover the first letter of the next cell. So it is narrower there, and a cell with
+  a highlight in it keeps room for both sides.
 - **The first lane of an export is 24 pixels wider than the others**, which have a gap on their left. A table that is
   whole there can be split in the next lane, so look at them all.
 - **The page of an export is a table too**, and the rules for its cells reached the tables in messages. Every column
@@ -1154,11 +1161,12 @@ smaller text, words split, and numbers split last. What cost time:
 **Rule:** never let a column shrink below its longest word without measuring that the table needs it. A word cut in
 two can still be read, but a number cut in two reads as two numbers.
 
-_Guard: `test/unit/fit-tables.test.js`; `test/component/bubble-body.test.jsx`, "a table"; `test/unit/run-export.test.js`,
-one test for each kind of file; `test/component/export-document.test.jsx`, "gives a table in a message the look it has
-in the object, not that of the page around it"; `test/component/markdown-highlights.test.jsx`, "lets a label in a table
-of the object go below its value, which stays on one line". jsdom lays nothing out, so `test/helpers/table-layout.js`
-works out the widths of columns as a browser does, with letters that are all as wide. jsdom also ignores which selector
-is the more specific, so the test of an export's page lists the rules that match instead. After a change, look at a
-table of five columns with a long text in one of them, in an object 300 pixels wide and in every lane of an export of
-three conversations._
+_Guard: `test/unit/fit-tables.test.js`; `test/component/bubble-body.test.jsx`, "a table";
+`test/unit/run-export.test.js`, one test for each kind of file; `test/component/export-document.test.jsx`, "gives a
+table in a message the look it has in the object, not that of the page around it";
+`test/component/markdown-highlights.test.jsx`, "lets a label in a table of the object go below its value, which
+stays on one line" and "has room for the box of a label in its cell in a tight table of the object". jsdom lays
+nothing out, so `test/helpers/table-layout.js` works out the widths of columns as a browser does, with letters that
+are all as wide. jsdom also ignores which selector is the more specific, so the test of an export's page lists the
+rules that match instead. After a change, look at a table of five columns with a long text in one of them, in an
+object 300 pixels wide and in every lane of an export of three conversations._

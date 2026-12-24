@@ -28,7 +28,8 @@ function sizeOf(table) {
  */
 function columnsOf(table) {
     const size = sizeOf(table);
-    const around = table.hasAttribute('data-tight') ? 0.4 * size : 12;
+    // The space on both sides of a cell's text, as the stylesheets have it, but without the borders.
+    const around = { '': 0.4 * size, most: 0.2 * size }[table.getAttribute('data-tight')] ?? 12;
     const columns = [];
     for (const row of table.rows) {
         [...row.cells].forEach(({ textContent, style }, index) => {

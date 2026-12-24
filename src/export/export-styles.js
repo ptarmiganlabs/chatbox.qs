@@ -236,6 +236,7 @@ body { margin: 0; }
 /* Whole words, as in the object: the bubble's own rule would let a column shrink to a letter. */
 .cx-body th, .cx-body td { border: 1px solid var(--cqs-border, #d9d9d9); padding: 2px 6px; overflow-wrap: break-word; }
 .cx-body table[data-tight] th, .cx-body table[data-tight] td { padding: 1px 0.2em; }
+.cx-body table[data-tight='most'] th, .cx-body table[data-tight='most'] td { padding: 1px 0.1em; }
 .cx-body img { max-width: 100%; }
 .cx-empty { font-style: italic; color: var(--cqs-muted, #6c6c6c); }
 
@@ -276,6 +277,10 @@ body { margin: 0; }
     margin-left: 2px;
     white-space: normal;
 }
+/* As in the object: the sides of a label's box could reach out of its cell, over the text of the next one. */
+.cx-page[data-labels='true'] .cx-body table[data-tight] mark { padding: 0 1px; }
+.cx-page[data-labels='true'] .cx-body table[data-tight] th:has(mark),
+.cx-page[data-labels='true'] .cx-body table[data-tight] td:has(mark) { padding: 1px 3px; }
 
 .cx-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 1px 0 5px; }
 .cx-kind {

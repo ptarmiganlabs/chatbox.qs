@@ -14,9 +14,9 @@ changed a little at a time, and no more than it needs:
 
 1. There is less space around the text.
 2. Long addresses, file paths and ids continue on the next line.
-3. The text gets smaller, down to 70% of the size of the message.
+3. The text gets smaller, down to 70% of the size of the message, and then closer to the lines beside it.
 4. Long words are split.
-5. The text gets smaller still, down to 60%.
+5. The text gets smaller still, down to 55%.
 6. Only then can numbers be split.
 
 The text never gets smaller than 9 pixels. When the object becomes wider, the table goes back to its usual look.
@@ -59,5 +59,5 @@ There is no setting for this.
   a region, a number of rows and a long note.
 - Checked with a test page that draws real messages and makes real exports in Chrome and in Safari's engine: 19 tables of
   the kinds people write, and 220 made at random with two to eight columns. In an object 300 pixels wide, 157 of the 220
-  had a number split by 1.2.1, and 52 have one now. All but three of those have six columns or more. At 560 pixels it
-  was 105, and is none. In an HTML file with three conversations side by side it was 191, and is 51.
+  had a number split by 1.2.1, and 46 have one now. All but two of those have six columns or more. At 560 pixels it
+  was 105, and is none. In an HTML file with three conversations side by side it was 191, and is 48.
