@@ -207,6 +207,55 @@ describe('ExportDocument', () => {
         expect(container.querySelector('.cx-page').style.height).toBe('540px');
     });
 
+    it('shows only the part of a long message that is on the image', () => {
+        applyCss(EXPORT_CSS);
+        const model = buildExportModel(view());
+        const rows = model.rows.slice(1);
+        /** Draws the image, and tells what is seen of each message: from where, and how much. */
+        const seen = (cuts) => {
+            const part = { index: 1, count: 3, ...cuts };
+            const { container, unmount } = draw(model, { format: 'png', rows, part });
+            const messages = [...container.querySelectorAll('.cx-msg')].map((each) => {
+                const window = each.querySelector('.cx-part');
+                if (!window) return 'whole';
+                expect(getComputedStyle(window).overflow).toBe('hidden');
+                // All of the message is there, so its lines are where they were measured.
+                expect(window.querySelector('.cx-bubble')).toHaveTextContent(/\w+.*09:0\d/);
+                return [window.firstElementChild.style.marginTop, window.style.height];
+            });
+            unmount();
+            return messages;
+        };
+        expect(seen({})).toEqual(['whole', 'whole', 'whole']);
+        // Only the last row can continue on the next image, and only the first one can come from the one before.
+        expect(seen({ to: [190] })).toEqual(['whole', 'whole', ['0px', '190px']]);
+        expect(seen({ from: [370] })).toEqual([['-370px', ''], 'whole', 'whole']);
+        expect(seen({ from: [190], to: [370] })).toEqual([
+            ['-190px', ''],
+            'whole',
+            ['0px', '370px'],
+        ]);
+    });
+
+    it('cuts each conversation of a row where it says, and draws nothing of one that has ended', () => {
+        const messages = [1, 2, 3].map((id) =>
+            message(String(id), `T${id}`, `text ${id}`, { threadElem: id })
+        );
+        const board = buildBoard(messages, { max: 4, scroll: 'free' });
+        const model = buildExportModel(view(board.messages, { board }));
+        const rows = model.rows.filter(({ kind }) => kind !== 'day');
+        expect(rows).toHaveLength(1);
+        const part = { index: 1, count: 3, from: [190, null, 160], to: [370, null, null] };
+        const { container } = draw(model, { format: 'png', rows, part });
+        const cells = [...container.querySelectorAll('.cx-row > td')];
+        expect(cells.map((cell) => cell.textContent.includes('text'))).toEqual([true, false, true]);
+        const windows = cells.map((cell) => cell.querySelector('.cx-part'));
+        expect(windows[0].style.height).toBe('180px');
+        expect(windows[0].firstElementChild.style.marginTop).toBe('-190px');
+        expect(windows[2].style.height).toBe('');
+        expect(windows[2].firstElementChild.style.marginTop).toBe('-160px');
+    });
+
     it('is a column to read for one conversation, and a lane each side by side', () => {
         expect(sheetWidth({ columns: [{}] })).toBe(SINGLE_WIDTH);
         expect(sheetWidth({ columns: [{}, {}, {}] })).toBe(3 * LANE_WIDTH - 24);

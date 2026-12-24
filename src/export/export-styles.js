@@ -135,6 +135,8 @@ body { margin: 0; }
 .cx-msg[data-first='true'] { padding-top: 12px; }
 .cx-row:first-child .cx-msg[data-first='true'] { padding-top: 4px; }
 .cx-msg[data-context='true'] .cx-line { opacity: 0.45; }
+/* The part of a very long message that is on this image. */
+.cx-part { overflow: hidden; }
 /* Which side a message is on has to read at a glance, in a lane as narrow as a third of a slide. A
    bubble that wraps fills its width, so the width cannot say it: each message keeps a gutter on the far
    side instead, and a message on the right also clears the avatar column of the left. Its edges then

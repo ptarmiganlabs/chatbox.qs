@@ -150,6 +150,18 @@ describe('cutting an export into images', () => {
         ]);
     });
 
+    it('keeps a day heading with a message that does not fit on one image with it', () => {
+        expect(planParts(rows(90, '20', 90), { first: 100, rest: 100 })).toEqual([
+            { start: 0, end: 1 },
+            { start: 1, end: 3 },
+        ]);
+        // Under the title there is less room, so the title is left on its own.
+        expect(planParts(rows('20', 70), { first: 60, rest: 100 })).toEqual([
+            { start: 0, end: 0 },
+            { start: 0, end: 2 },
+        ]);
+    });
+
     it('makes one image of what fits, and of nothing', () => {
         expect(planParts(rows(10, 10), { first: 100, rest: 100 })).toEqual([{ start: 0, end: 2 }]);
         expect(planParts([], { first: 100, rest: 100 })).toEqual([{ start: 0, end: 0 }]);
@@ -173,6 +185,189 @@ describe('cutting an export into images', () => {
         expect(fitFactor(400, 500)).toBe(1);
         expect(fitFactor(1000, 500)).toBe(0.5);
         expect(fitFactor(100000, 500)).toBe(0.25);
+    });
+});
+
+describe('cutting a message that is too long for one image', () => {
+    /** A message with so much space above it, and 10 of bubble above its lines and below them. */
+    const message = (count, { pad = 5, line = 20 } = {}) => ({
+        pad,
+        height: 10 + count * line + 10,
+        gaps: Array.from({ length: count - 1 }, (_, index) => {
+            const at = 10 + (index + 1) * line;
+            return { from: at, to: at };
+        }),
+    });
+    const day = { kind: 'day', height: 20 };
+    const row = (...cells) => ({
+        kind: 'messages',
+        height: Math.max(...cells.map((cell) => (cell ? cell.pad + cell.height : 0))),
+        cells,
+    });
+    const plan = (rows, room) =>
+        planParts(rows, { shrink: 0.92, least: 0.5, ...room }, (index) => rows[index].cells);
+
+    it('continues on the next image, between two of its lines', () => {
+        const rows = [row(message(1)), row(message(24)), row(message(1))];
+        expect(plan(rows, { first: 200, rest: 200 })).toEqual([
+            { start: 0, end: 1 },
+            { start: 1, end: 2, to: [190] },
+            { start: 1, end: 2, from: [190], to: [370] },
+            // What is left of it leaves room for the next message.
+            { start: 1, end: 3, from: [370] },
+        ]);
+    });
+
+    it('is kept whole when it can still be read on an image of its own', () => {
+        const whole = [{ start: 0, end: 1 }];
+        const room = { first: 200, rest: 200 };
+        // 385 and 405 tall, where a slide at half its size holds 400.
+        expect(plan([row(message(18))], room)).toEqual(whole);
+        expect(plan([row(message(19))], room)).toHaveLength(3);
+        // One tall image is never shrunk.
+        expect(plan([row(message(8))], { ...room, shrink: 1, least: 1 })).toEqual(whole);
+        expect(plan([row(message(9))], { ...room, shrink: 1, least: 1 })).toHaveLength(2);
+    });
+
+    it('starts under the title and its day, when its first lines fit there', () => {
+        const rows = [day, row(message(24))];
+        expect(plan(rows, { first: 100, rest: 200 })).toEqual([
+            { start: 0, end: 2, to: [70] },
+            { start: 1, end: 2, from: [70], to: [250] },
+            { start: 1, end: 2, from: [250], to: [430] },
+            { start: 1, end: 2, from: [430] },
+        ]);
+        expect(plan(rows, { first: 50, rest: 200 }).slice(0, 2)).toEqual([
+            { start: 0, end: 0 },
+            { start: 0, end: 2, to: [170] },
+        ]);
+    });
+
+    it('leaves the title alone when it is whole on the next image', () => {
+        expect(plan([day, row(message(17))], { first: 100, rest: 200 })).toEqual([
+            { start: 0, end: 0 },
+            { start: 0, end: 2 },
+        ]);
+    });
+
+    it('is cut between its own lines when others are beside it', () => {
+        const taller = message(10, { pad: 12, line: 30 });
+        const rows = [row(message(24), null, taller), row(message(1), null, null)];
+        expect(plan(rows, { first: 200, rest: 200 })).toEqual([
+            { start: 0, end: 1, to: [190, null, 160] },
+            { start: 0, end: 1, from: [190, null, 160], to: [370, null, null] },
+            { start: 0, end: 2, from: [370, null, null] },
+        ]);
+    });
+
+    it('is cut as low as the image reaches where there is nothing between two lines', () => {
+        const paragraphs = { pad: 0, height: 500, gaps: [{ from: 150, to: 180 }] };
+        const [first] = plan([row(paragraphs)], { first: 200, rest: 200 });
+        expect(first.to).toEqual([180]);
+        const [lower] = plan([row(paragraphs)], { first: 170, rest: 170 });
+        expect(lower.to).toEqual([170]);
+    });
+
+    it('is cut on a whole pixel of the image', () => {
+        const uneven = { pad: 0, height: 500, gaps: [{ from: 150.3, to: 150.8 }] };
+        expect(plan([row(uneven)], { first: 200, rest: 200 })[0].to).toEqual([150.5]);
+        const nowhere = { pad: 0, height: 500, gaps: [] };
+        expect(plan([row(nowhere)], { first: 200.8, rest: 200.8 })[0].to).toEqual([200.5]);
+    });
+
+    it('is not cut in the same gap twice, which would leave a strip on an image of its own', () => {
+        // A picture taller than an image, right under a line that ends between two pixels.
+        const picture = { pad: 0, height: 500, gaps: [{ from: 150.7, to: 150.7 }] };
+        expect(plan([row(picture)], { first: 200, rest: 200 }).map(({ to }) => to)).toEqual([
+            [150.5],
+            [350.5],
+            undefined,
+        ]);
+    });
+
+    it('is cut anywhere when it has no gap an image reaches, as in a tall picture', () => {
+        const picture = { pad: 0, height: 500, gaps: [{ from: 450, to: 455 }] };
+        expect(plan([row(picture)], { first: 200, rest: 200 })).toEqual([
+            { start: 0, end: 1, to: [200] },
+            { start: 0, end: 1, from: [200], to: [400] },
+            { start: 0, end: 1, from: [400] },
+        ]);
+    });
+
+    it('loses nothing, repeats nothing and overfills no image, whatever the conversation', () => {
+        let state = 20261224;
+        /** A made-up number from 0 up to a limit, the same in every run (a linear congruential generator). */
+        const pick = (limit) => {
+            state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+            return Math.floor((state / 2 ** 32) * limit);
+        };
+        for (let run = 0; run < 500; run++) {
+            const lanes = 1 + pick(3);
+            const rows = Array.from({ length: 1 + pick(9) }, () => {
+                if (pick(4) === 0) return day;
+                const long = pick(3) === 0 ? 90 : 6;
+                const cells = Array.from({ length: lanes }, () =>
+                    pick(4) === 0
+                        ? null
+                        : message(1 + pick(long), { pad: 3 + pick(10), line: 15 + pick(12) })
+                );
+                return row(...cells);
+            });
+            // The last row is never a day heading: there is always a message under one.
+            rows.push(row(...Array.from({ length: lanes }, () => message(1 + pick(40)))));
+            const rest = 150 + pick(400);
+            const room = { first: rest - pick(200), rest };
+            const slides = pick(2) === 0;
+            const [shrink, least] = slides ? [0.92, 0.5] : [1, 1];
+            const parts = plan(rows, { ...room, shrink, least });
+
+            const shown = rows.map(({ cells }) => cells?.map(() => 0));
+            let next = 0;
+            parts.forEach((part, index) => {
+                const { start, end, from, to } = part;
+                const context = JSON.stringify({ run, index, part });
+                // It starts where the last image ended: with the next row, or with the rest of the same one.
+                expect(start, context).toBe(from ? next - 1 : next);
+                expect(from, context).toEqual(parts[index - 1]?.to);
+                next = end;
+                let height = 0;
+                for (let at = start; at < end; at++) {
+                    const { kind, cells } = rows[at];
+                    if (kind === 'day') {
+                        height += 20;
+                        expect(at, context).toBeLessThan(end - 1);
+                        continue;
+                    }
+                    const tops = at === start && from ? from : cells.map((cell) => cell && 0);
+                    const feet = at === end - 1 && to ? to : cells.map(() => null);
+                    const drawn = cells.map((cell, lane) => {
+                        if (!cell || tops[lane] === null) return 0;
+                        const foot = feet[lane] ?? cell.height;
+                        // Every cut is between two lines.
+                        if (feet[lane] !== null)
+                            expect(
+                                cell.gaps.map((gap) => gap.to),
+                                context
+                            ).toContain(foot);
+                        expect(tops[lane], context).toBe(shown[at][lane]);
+                        shown[at][lane] = foot;
+                        return cell.pad + foot - tops[lane];
+                    });
+                    height += Math.max(...drawn);
+                }
+                const full = index === 0 ? room.first : room.rest;
+                const messages = rows.slice(start, end).filter(({ kind }) => kind !== 'day').length;
+                if (from || to) expect(height, context).toBeLessThanOrEqual(full);
+                else if (end > start)
+                    expect(height, context).toBeLessThanOrEqual(
+                        full / (messages > 1 ? shrink : least)
+                    );
+            });
+            expect(next).toBe(rows.length);
+            rows.forEach(({ cells }, at) =>
+                expect(shown[at]).toEqual(cells?.map((cell) => cell?.height ?? 0))
+            );
+        }
     });
 });
 

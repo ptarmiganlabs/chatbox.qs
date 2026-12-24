@@ -562,13 +562,15 @@ slides rather than copied from the screen.
   starts at its own first message on screen. **All** is chosen every time the dialog opens, whatever you
   exported last, and an export that starts partway says how many messages it left out.
 - **PDF** opens the browser's print dialog: choose **Save as PDF** there. Pages are portrait for one
-  conversation and landscape for several, a message is never split across two pages, the conversation
-  names repeat at the top of every page, and the text stays text, selectable and searchable.
+  conversation and landscape for several, a message is split across two pages only when it is longer than
+  one, the conversation names repeat at the top of every page, and the text stays text, selectable and
+  searchable.
 - **PNG** is either **Slide-sized, 16:9**, images of 1920 × 1080 pixels or more, each ready to paste
   onto a slide, or **One tall image**. A conversation that does not fit one image is cut between
   messages into several, saved together as a `.zip`; a slide that is a few lines over shrinks slightly
-  rather than leave one message for the next. **Transparent background** leaves the page out, so the
-  bubbles sit on the slide's own background.
+  rather than leave one message for the next. A message taller than a slide shrinks to fit it, to half its
+  size at the least. A longer one continues on the next image, cut between two of its lines.
+  **Transparent background** leaves the page out, so the bubbles sit on the slide's own background.
 - **HTML** is one file that opens in any browser, with no script in it.
 - **Title with people, dates and counts**, on by default, opens the export with the conversation's name
   (the object's title when several are exported), its people, the days it covers, how many messages it

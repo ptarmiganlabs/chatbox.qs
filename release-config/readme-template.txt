@@ -128,9 +128,10 @@ With conversations side by side, the dialog asks whether to export the one you
 right-clicked or all of those shown, lined up in time. PDF opens the browser's
 print dialog: choose "Save as PDF" there. PNG is slide-sized (16:9) or one tall
 image; a long conversation is cut between messages into several images, saved
-as a zip, and the background can be transparent. The export opens with a title
-naming the conversation, its people, its dates and its size, which can be left
-out for a slide that has its own.
+as a zip, and a message too long for one image continues on the next. The
+background can be transparent. The export opens with a title naming the
+conversation, its people, its dates and its size, which can be left out for a
+slide that has its own.
 
 Once you have scrolled, the dialog also asks how much to export: all the
 messages, which it offers first every time, or from the first one on screen. An

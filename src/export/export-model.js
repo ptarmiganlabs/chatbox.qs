@@ -4,8 +4,8 @@
  * An export is drawn for reading, and for a slide, rather than copied from the screen: every message the
  * object holds, or every one from the reader's place on, laid out as a table. A column per conversation, so
  * conversations side by side line up in time as linked lanes do on screen, and a row per line of
- * messages, so a page or an image is only ever cut between rows. The PDF, the PNG and the HTML file are
- * all drawn from this one model (`ExportDocument.jsx`).
+ * messages, so a page or an image is cut between rows, unless a message is too long for one. The PDF, the
+ * PNG and the HTML file are all drawn from this one model (`ExportDocument.jsx`).
  *
  * Pure: it reads the view the object last rendered with, and touches no DOM.
  */

@@ -8,7 +8,8 @@
  * - **PDF**: the export is printed from a hidden frame, and the reader saves it from the print dialog.
  *   The browser paginates, the text stays text, and every script and emoji prints as it reads.
  * - **PNG**: the export is drawn as images, sized for a 16:9 slide or as one tall image, and cut between
- *   rows where one image cannot hold it all; several images download together as a zip.
+ *   rows where one image cannot hold it all, or between two lines of a message too long for one; several
+ *   images download together as a zip.
  * - **HTML**: one file that opens anywhere, with no script in it.
  *
  * It runs outside the object's render, on the view the object last drew, and never throws: whatever
@@ -33,7 +34,8 @@ import { openExportFrame, settle } from './export-frame';
 import { buildExportModel } from './export-model';
 import { EXPORT_CSS, IMAGE_PADDING, PRINT_WIDTH } from './export-styles';
 import { exportFileBase, partFileName } from './file-name';
-import { SLIDE_SHRINK, fitFactor, planParts, slideSize, tallLimit } from './png-parts';
+import { cellsOf } from './message-cuts';
+import { SLIDE_LEAST, SLIDE_SHRINK, fitFactor, planParts, slideSize, tallLimit } from './png-parts';
 import { rasterize } from './rasterize';
 import { createZip } from './zip';
 
@@ -234,29 +236,36 @@ async function exportPng(job) {
             kind: row.kind,
             height: heights.rows[index] ?? 0,
         }));
-        const parts = planParts(rows, {
-            first: limit - fixed - heights.title,
-            rest: limit - fixed,
-            shrink: shape === 'slides' ? SLIDE_SHRINK : 1,
-        });
+        const lines = whole.querySelectorAll('.cx-board > tbody > tr');
+        const parts = planParts(
+            rows,
+            {
+                first: limit - fixed - heights.title,
+                rest: limit - fixed,
+                shrink: shape === 'slides' ? SLIDE_SHRINK : 1,
+                least: shape === 'slides' ? SLIDE_LEAST : 1,
+            },
+            (index) => cellsOf(lines[index])
+        );
 
         const css = `${fontCss}\n${EXPORT_CSS}`;
         const images = [];
-        for (const [index, range] of parts.entries()) {
+        for (const [index, { start, end, from, to }] of parts.entries()) {
             onProgress?.(index + 1, parts.length);
             const partProps = {
                 ...pageProps,
-                rows: model.rows.slice(range.start, range.end),
-                part: { index, count: parts.length },
+                rows: model.rows.slice(start, end),
+                part: { index, count: parts.length, from, to },
             };
             let page = frame.render(createElement(ExportDocument, partProps));
             let height = size.height;
             if (shape === 'slides') {
-                // A slide that took one more row shrinks a little to hold it, and one row taller than a
-                // slide shrinks to fit it, rather than being cut.
+                // A slide that took one more row shrinks a little to hold it, and one with a message taller
+                // than a slide shrinks more, rather than cut it. One with only part of a message does not:
+                // its lines could wrap in other places than those it was cut between.
                 const sheetElement = page.querySelector('.cx-sheet');
                 const room = size.height - pads - heights.footer;
-                const fit = fitFactor(heightOf(sheetElement), room);
+                const fit = from || to ? 1 : fitFactor(heightOf(sheetElement), room);
                 if (fit < 1)
                     page = frame.render(createElement(ExportDocument, { ...partProps, fit }));
             } else {
