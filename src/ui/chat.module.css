@@ -54,9 +54,12 @@
     line-height: 1.45;
 }
 
+/* All the height that is left. 0% and not auto, here and wherever a column holds the list: with auto the browser
+   lays every message out to see how high they all are, for each change in one of them (GOTCHAS 72). And not 0:
+   in a frame that has no height of its own, 0% is as high as the messages, and 0 is nothing at all. */
 .main {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-height: 0;
     min-width: 0;
     position: relative;
@@ -1121,7 +1124,7 @@ button.chip:focus-visible {
 
 .laneColumns {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-width: 0;
     min-height: 0;
 }
@@ -1271,7 +1274,7 @@ button.laneHeader:focus-visible {
 
 .laneBody {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-width: 0;
     min-height: 0;
 }
