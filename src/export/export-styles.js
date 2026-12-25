@@ -180,6 +180,8 @@ body { margin: 0; }
 .cx-to { font-weight: 400; color: var(--cqs-muted, #6c6c6c); }
 .cx-bubble {
     position: relative;
+    /* One on the right would grow with a table that is too wide for it, which then looks as if it fits. */
+    max-width: 100%;
     padding: 8px 13px 7px;
     border-radius: 16px;
     background: var(--cqs-bubble-bg, #f2f2f2);

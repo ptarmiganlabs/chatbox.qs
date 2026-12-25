@@ -249,6 +249,14 @@ describe('ExportDocument', () => {
         expect(page.querySelector('.cx-avatar, .cx-avatar-space')).toBeNull();
     });
 
+    it('gives a right-hand message no more than its own room, however wide the table in it is', () => {
+        // Such a bubble is as wide as what is in it. With no limit, its table would never be too wide for it.
+        applyCss(EXPORT_CSS);
+        const { container } = draw(buildExportModel(view()));
+        const bubble = container.querySelector('.cx-msg[data-own="true"] .cx-bubble');
+        expect(bubble).toHaveStyle({ maxWidth: '100%' });
+    });
+
     it('carries the theme on the page', () => {
         const { container } = draw(buildExportModel(view()));
         const page = container.querySelector('.cx-page');

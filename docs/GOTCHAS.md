@@ -1179,20 +1179,25 @@ What cost time:
 - **The page of an export is a table too**, and the rules for its cells reached the tables in messages. Every column
   after the first had 18 pixels too much on its left, and column headings were not bold. Rules for the page's own
   cells name the row they are in: `.cx-row > td`, never `.cx-board td`.
+- **In an export, a bubble on the right is as wide as what is in it**, so no table was ever too wide for one. In 1.2.2
+  such a table kept its full width. It covered the conversation beside it, and in the first lane its first columns were
+  cut off at the edge of the page. The pages this was tried on had messages on the left only. The bubble now has
+  `max-width: 100%`.
 
 **Rule:** never let a column shrink below its longest word without measuring that the table needs it. A word cut in
 two can still be read, but a number cut in two reads as two numbers.
 
 _Guard: `test/unit/fit-tables.test.js`; `test/component/bubble-body.test.jsx`, "a table";
 `test/unit/run-export.test.js`, one test for each kind of file; `test/component/export-document.test.jsx`, "gives a
-table in a message the look it has in the object, not that of the page around it";
+table in a message the look it has in the object, not that of the page around it" and "gives a right-hand message no
+more than its own room, however wide the table in it is";
 `test/component/markdown-highlights.test.jsx`, "lets a label in a table of the object go below its value, which
 stays on one line" and "has room for the box of a label in its cell in a tight table of the object". jsdom lays
 nothing out, so `test/helpers/table-layout.js` works out the widths of columns as a browser does, with letters that
 are all as wide. jsdom also ignores which selector is the more specific, so the test of an export's page lists the
 rules that match instead. After a change, look at a table of five columns with a long text in one of them, once with a
-number in it and once in Japanese, in an object 300 pixels wide, in every lane of an export of three conversations, and
-in Sense's own **Download as...** of a narrow object._
+number in it and once in Japanese, in an object 300 pixels wide, on both sides of every lane of an export of three
+conversations, and in Sense's own **Download as...** of a narrow object._
 
 ## 69. An image cannot fetch the pictures in its messages, and the browser may refuse to hand them over
 
