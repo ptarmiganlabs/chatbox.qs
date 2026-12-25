@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.2](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.1...chatbox-qs-v1.2.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* a highlight stays whole where a long message is cut for a PNG ([3c9d19a](https://github.com/ptarmiganlabs/chatbox.qs/commit/3c9d19acf08b5c021a076e604c842e723df4f193))
+* a PNG no longer cuts off a very long message ([65f1a4b](https://github.com/ptarmiganlabs/chatbox.qs/commit/65f1a4bb9d7222fe10653b9d98c2d65b1cbf8624))
+* headings of tight tables follow the table's text size in Sense's own images ([5ce29d4](https://github.com/ptarmiganlabs/chatbox.qs/commit/5ce29d436a4feb4e2ca8f2a8e4400ffaa192e790))
+* tables in messages keep words and numbers whole, and look the same in exports ([e027958](https://github.com/ptarmiganlabs/chatbox.qs/commit/e027958445ea5e48dddf1a3e6577c2c1e0d777dc))
+* tables in messages leave long texts more room, and split words beside numbers ([2f1d539](https://github.com/ptarmiganlabs/chatbox.qs/commit/2f1d539a06198f316b1ceda8b5a62c0052ee2d14))
+* tight tables in messages split fewer words and numbers ([196fa50](https://github.com/ptarmiganlabs/chatbox.qs/commit/196fa50c07d3a70adbf6f5606a504eefcff8c406))
+
+
+### Documentation
+
+* mark the draft on incomplete PNG images published ([bf084b9](https://github.com/ptarmiganlabs/chatbox.qs/commit/bf084b987f5fc2ec193fe2674a02ae7ceea52034))
+* mark the draft on PNG images made in Safari published ([7d55ba1](https://github.com/ptarmiganlabs/chatbox.qs/commit/7d55ba14af1713da1a825c5765587878390fc85f))
+* mark the draft on see-through themes published ([1e457d6](https://github.com/ptarmiganlabs/chatbox.qs/commit/1e457d603a0a7ceb4f29c763c2f7787c1fed7351))
+
 ## [1.2.1](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.0...chatbox-qs-v1.2.1) (2026-12-23)
 
 
