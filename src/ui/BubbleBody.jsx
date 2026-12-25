@@ -21,7 +21,7 @@
  * and each piece is still a React child. The body is memoised, so stepping or a
  * resize redraws only the bodies whose own marks changed.
  */
-import { memo, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import Markdown from 'react-markdown';
 import { REMARK_PLUGINS, rehypeHighlights } from '../highlight/markdown-projection';
 import styles from './chat.module.css';
@@ -83,8 +83,31 @@ function FittedTable({ children }) {
     return <table ref={ref}>{children}</table>;
 }
 
+/**
+ * The pictures of an export that has to carry them (`inlinePictures`), by the address each has in its message.
+ * Null everywhere else: on the sheet the browser loads every picture itself.
+ */
+export const CarriedPictures = createContext(null);
+
+/**
+ * Render a picture, or its description where an export has to do without it.
+ *
+ * @param {object} props - Component props from react-markdown.
+ * @param {string} [props.src] - The picture's address.
+ * @param {string} [props.alt] - Its description.
+ * @param {string} [props.title] - Its title.
+ * @returns {object} The rendered picture.
+ */
+function Picture({ src, alt, title }) {
+    const carried = useContext(CarriedPictures);
+    if (!carried) return <img src={src} alt={alt} title={title} />;
+    const picture = carried.get(src);
+    if (!picture) return <span data-no-picture="">{alt ? `Picture: ${alt}` : 'Picture'}</span>;
+    return <img src={picture.src} alt={alt} data-long={picture.long ? '' : undefined} />;
+}
+
 /** The elements react-markdown renders with components of ours; one object, not one per render. */
-const COMPONENTS = { a: SafeLink, mark: MarkdownMark, table: FittedTable };
+const COMPONENTS = { a: SafeLink, img: Picture, mark: MarkdownMark, table: FittedTable };
 
 /**
  * Render a message body.

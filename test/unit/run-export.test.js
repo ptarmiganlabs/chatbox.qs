@@ -215,6 +215,19 @@ describe('runExport as PNG', () => {
         'cx-footer': '18px',
     };
     const RealImage = document.defaultView.Image;
+    /** A message with a picture that can be had and one that cannot, and one with the first again. */
+    const PICTURES = {
+        ...VIEW,
+        conversation: {
+            ...VIEW.conversation,
+            messages: [
+                message('1', '![Sales](/sales.png) ![Costs](/costs.png)', {
+                    bodyFormat: 'markdown',
+                }),
+                message('2', '![Sales](/sales.png)', { bodyFormat: 'markdown' }),
+            ],
+        },
+    };
     let drawImage;
 
     /**
@@ -229,6 +242,7 @@ describe('runExport as PNG', () => {
      * @param {string} [options.vendor] - The browser's `navigator.vendor`.
      * @param {number} [options.ratio] - Its `devicePixelRatio`.
      * @param {number} [options.room] - How wide a table in a message can be.
+     * @param {function(Window): void} [options.prepare] - What else to do to the frame's window.
      * @returns {Promise<{notice: object, drawn: Array<{frame: object, svg: Document}>}>} The notice, and for
      *     each image how the frame it was measured in is laid out, and what is drawn.
      */
@@ -240,10 +254,12 @@ describe('runExport as PNG', () => {
         vendor = 'Google Inc.',
         ratio = 1,
         room = 1000,
+        prepare = () => {},
     } = {}) {
         const answers = { ...HEIGHTS, ...heights };
         const drawn = [];
         onFrame((win) => {
+            prepare(win);
             layOutTables(room, win);
             win.devicePixelRatio = ratio;
             Object.defineProperty(win.navigator, 'vendor', { value: vendor });
@@ -264,8 +280,10 @@ describe('runExport as PNG', () => {
                 Array.from({ length: lines }, (_, line) => box(13 + line * 21, 21));
         });
         document.defaultView.Image = class {
-            /** Takes the SVG, as an image does when it is given its address. */
+            /** Takes a picture, or the SVG, as an image does when it is given its address. */
             set src(url) {
+                queueMicrotask(() => this.onload());
+                if (url.startsWith('data:image/png')) return;
                 const { compatMode, documentElement } =
                     document.querySelector('iframe').contentDocument;
                 const markup = decodeURIComponent(url.slice(url.indexOf(',') + 1));
@@ -273,7 +291,6 @@ describe('runExport as PNG', () => {
                     frame: { compatMode, zoom: documentElement.style.zoom || '' },
                     svg: new DOMParser().parseFromString(markup, 'image/svg+xml'),
                 });
-                queueMicrotask(() => this.onload());
             }
         };
         const choice = { format: 'png', shape, lane: null, title: true };
@@ -283,7 +300,10 @@ describe('runExport as PNG', () => {
     /** Stand in for the canvas and for what saves a file: jsdom has neither. */
     function mockCanvas() {
         catchSaves();
-        globalThis.fetch = vi.fn(async () => ({ ok: false }));
+        globalThis.fetch = vi.fn(async (url) => ({
+            ok: url === '/sales.png',
+            blob: async () => new Blob(['sales'], { type: 'image/png' }),
+        }));
         const canvas = document.defaultView.HTMLCanvasElement.prototype;
         drawImage = vi.fn();
         vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage });
@@ -332,15 +352,75 @@ describe('runExport as PNG', () => {
     });
 
     it('waits for every picture in it, since Safari would leave a large one out', async () => {
-        const picture = 'data:image/png;base64,iVBORw0KGgo=';
+        const face = 'data:image/png;base64,iVBORw0KGgo=';
         const messages = [
-            message('1', 'Hello', { author: { ...ada, avatarUrl: picture } }),
-            message('2', `![A chart](https://example.com/chart.png)`, { bodyFormat: 'markdown' }),
+            message('1', 'Hello', { author: { ...ada, avatarUrl: face } }),
+            message('2', `![Sales](/sales.png)`, { bodyFormat: 'markdown' }),
         ];
         const view = { ...VIEW, conversation: { ...VIEW.conversation, messages } };
         const [{ svg }] = (await draw({ view })).drawn;
         const pictures = [...svg.querySelectorAll('img')];
         expect(pictures.map((each) => each.getAttribute('decoding'))).toEqual(['sync', 'sync']);
+    });
+
+    describe('with pictures in its messages', () => {
+        const sales = `data:image/png;base64,${btoa('sales')}`;
+
+        it('carries them inside it, and says how many it is without', async () => {
+            const { notice, drawn } = await draw({ view: PICTURES });
+            expect(notice).toEqual({
+                level: 'info',
+                text: 'Saved 2 messages as an image. 1 picture could not be included.',
+            });
+            const [{ svg }] = drawn;
+            const pictures = [...svg.querySelectorAll('.cx-body img')];
+            expect(pictures.map((each) => each.getAttribute('src'))).toEqual([sales, sales]);
+            expect(svg.querySelector('[data-no-picture]').textContent).toBe('Picture: Costs');
+            expect(globalThis.fetch.mock.calls.map(([url]) => url)).toEqual([
+                '/sales.png',
+                '/costs.png',
+            ]);
+            vi.restoreAllMocks();
+            mockCanvas();
+            const heights = { 'cx-row': '9000px' };
+            expect((await draw({ view: PICTURES, heights })).notice.text).toBe(
+                'Saved 2 messages as 2 images in a zip. 1 picture could not be included.'
+            );
+        });
+
+        // A picture has no size until it has loaded, and it loads anew in every image it is drawn in.
+        it('measures each image when its pictures are there', async () => {
+            const loaded = new WeakMap();
+            const here = (picture) => loaded.get(picture) === picture.src;
+            const prepare = ({ HTMLImageElement }) => {
+                Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+                    get() {
+                        return here(this);
+                    },
+                });
+                HTMLImageElement.prototype.decode = async function decode() {
+                    await new Promise((resolve) => setTimeout(resolve));
+                    loaded.set(this, this.src);
+                };
+            };
+            const tall = (low, high) => (element) =>
+                [...element.querySelectorAll('.cx-body img')].every(here) ? high : low;
+            const messages = [
+                PICTURES.conversation.messages[1],
+                message('2', '![Costs](/sales.png?2)', { bodyFormat: 'markdown' }),
+            ];
+            globalThis.fetch = vi.fn(async (url) => ({
+                ok: true,
+                blob: async () => new Blob([url], { type: 'image/png' }),
+            }));
+            const view = { ...VIEW, conversation: { ...VIEW.conversation, messages } };
+            const heights = { 'cx-row': tall('40px', '9000px'), 'cx-msg': tall('40px', '8990px') };
+            const { drawn } = await draw({ view, heights, prepare });
+            const measured = drawn.map(({ svg }) =>
+                parseInt(svg.querySelector('.cx-msg').style.maxHeight, 10)
+            );
+            expect(measured).toEqual([8990, 8990]);
+        });
     });
 
     // An element's box is given in the pixels of the zoomed frame, which are not the image's.

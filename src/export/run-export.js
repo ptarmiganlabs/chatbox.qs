@@ -29,6 +29,8 @@ import {
     fontFaceCss,
     fontFamilies,
     inlineAvatars,
+    inlinePictures,
+    pictureUrls,
     themeFontFaces,
 } from './export-assets';
 import { openExportFrame, settle } from './export-frame';
@@ -226,6 +228,8 @@ async function exportPng(job) {
         fontFaceCss(fonts, { inline: true }),
         inlineAvatars(avatarUrls(model)),
     ]);
+    // Not beside the others: each has a time to be there by, and the browser asks one site for only so many at once.
+    const pictures = await inlinePictures(pictureUrls(model), { doc });
     const frame = openExportFrame({
         doc,
         width: size.width,
@@ -240,6 +244,7 @@ async function exportPng(job) {
             shape,
             transparent: Boolean(choice.transparent),
             avatars,
+            pictures,
             size,
         };
         const titled = props.title !== false;
@@ -276,6 +281,8 @@ async function exportPng(job) {
                 part: { index, count: parts.length, from, to },
             };
             let page = frame.render(createElement(ExportDocument, partProps));
+            // A picture has no size until it has loaded, and even a data URL takes a moment to.
+            if (pictures.size > 0) await settle(frame.doc);
             fitMessageTables(page);
             let height = size.height;
             if (shape === 'slides') {
@@ -293,9 +300,14 @@ async function exportPng(job) {
             images.push(await rasterize(page, { width: size.width, height, css, doc }));
         }
 
+        const saved = `Saved ${counted(model.messageCount, 'message', 'messages')} as`;
+        const missing = [...pictures.values()].filter((picture) => !picture).length;
+        const without = missing
+            ? `. ${counted(missing, 'picture', 'pictures')} could not be included.`
+            : '';
         if (images.length === 1) {
             saveFile(images[0], `${base}.png`, doc);
-            return `Saved ${counted(model.messageCount, 'message', 'messages')} as an image`;
+            return `${saved} an image${without}`;
         }
         const files = await Promise.all(
             images.map(async (image, index) => ({
@@ -305,7 +317,7 @@ async function exportPng(job) {
         );
         const zip = createZip(files, { wallClock: localWallClock(now) });
         saveFile(new Blob([zip], { type: 'application/zip' }), `${base}.zip`, doc);
-        return `Saved ${counted(model.messageCount, 'message', 'messages')} as ${images.length} images in a zip`;
+        return `${saved} ${images.length} images in a zip${without}`;
     } finally {
         frame.close();
     }

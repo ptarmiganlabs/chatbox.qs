@@ -94,7 +94,7 @@ function boxesOf(body, place) {
             boxes.push({ top: middle - half, bottom: middle + half });
         }
     }
-    for (const picture of body.querySelectorAll('img')) {
+    for (const picture of body.querySelectorAll('img, [data-no-picture]')) {
         const { top, bottom } = picture.getBoundingClientRect();
         boxes.push({ top: place(top), bottom: place(bottom) });
     }

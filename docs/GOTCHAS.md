@@ -1193,3 +1193,42 @@ are all as wide. jsdom also ignores which selector is the more specific, so the 
 rules that match instead. After a change, look at a table of five columns with a long text in one of them, once with a
 number in it and once in Japanese, in an object 300 pixels wide, in every lane of an export of three conversations, and
 in Sense's own **Download as...** of a narrow object._
+
+## 69. An image cannot fetch the pictures in its messages, and the browser may refuse to hand them over
+
+A PNG is the page in an SVG, and an SVG that is drawn as an image loads nothing from the network. What it shows has to
+be inside it as a data URL. Fonts and avatars were, from the start. The pictures in Markdown messages were not: from
+1.0.0 to 1.2.2 each one was a broken-picture icon with its description. The image also had a long empty end, because it
+was measured in the export's frame, where the pictures had loaded. The PDF is printed from that frame, and was right.
+
+`inlinePictures` in `src/export/export-assets.js` now fetches them first. What cost time:
+
+- **A picture that is on the sheet can be refused, when the same picture on its own is not.** An `<img>` asks for a
+  picture without saying which page it is for. Amazon S3, and other storage set up like it, sends
+  `Access-Control-Allow-Origin` only in answer to a request that does say so. The browser keeps the first answer, which
+  has no such header, and later refuses it to `fetch`. So `fetchBlob` asks once more with `cache: 'reload'`. This turned
+  avatars into initials as well, in all three formats.
+- **On an https page an `http:` address works for an `<img>`, and not for `fetch`.** Chrome asks for such a picture over
+  https instead, while `fetch` is refused. So `addressLoaded` gives `fetch` the address with `https:`.
+- **A page to sign in on is an answer like any other**, with status 200. A picture only counts as one when an `Image`
+  has loaded it. Its content type is not looked at, since storage often has the same one for every file.
+- **A photo has far more pixels than an image can show.** A conversation is 1160 pixels wide in an image, and a photo
+  from a phone 4000. Twenty of them made an SVG of 150 MB. A large one is made smaller first.
+- **A picture has no size until it has loaded, not even from a data URL.** Every image of an export is drawn anew, with
+  pictures of its own. So wait for them after each render, before anything is measured.
+- **A picture as tall as a slide ends up on several.** The time below it goes on the next one, and the picture is cut
+  in two when text comes before it. So on a slide a picture is at most two thirds of the slide's height. One more than
+  three times as tall as it is wide would then be too narrow to read, and is cut instead.
+
+A picture that cannot be had is a box with its description, and the notice says how many there are. There is no way
+around a site that does not allow it. A canvas with such a picture on it cannot be read either.
+
+**Rule:** what an image shows has to be inside it, and loaded, before the image is measured. Try a new kind of content
+with an address on another site too, after the sheet has shown it.
+
+_Guard: `test/unit/export-assets.test.js`, "pictures in messages"; `test/unit/run-export.test.js`, "with pictures in
+its messages"; `test/component/bubble-body.test.jsx`, "are found by an export where they are drawn", which compares the
+addresses with those on the sheet; `test/component/export-document.test.jsx`, "with pictures in its messages". jsdom
+loads no pictures and has no cache, so their answers are made up. After a change, export a message with a picture from
+the page's own server, one from a site that allows copying and one from a site that does not, all three after the page
+has shown them._

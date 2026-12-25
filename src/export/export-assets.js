@@ -4,12 +4,17 @@
  * A PNG is drawn as an SVG image, and an image loads nothing from the network: a font or a picture it
  * shows has to be inside it, as a data URL. So the theme's font is found among the page's own
  * `@font-face` rules and fetched once, and each avatar is fetched and inlined; one that cannot be fetched — another
- * site that does not allow it, say — is drawn as the person's initials instead. A PDF is printed from a
- * frame that has none of the page's fonts either, and gets the same rules with their addresses.
+ * site that does not allow it, say — is drawn as the person's initials instead. The pictures in messages are fetched
+ * too, and a box with its description stands for one that cannot be had. A PDF is printed from a frame that has none
+ * of the page's fonts either, and gets the same rules with their addresses. Its pictures the browser loads itself.
  *
  * The HTML file names the theme's font but carries none: a font file is not ours to hand out, and the
  * reader's own system font stands in.
  */
+
+import { pictureAddresses } from '../highlight/markdown-projection';
+import { SINGLE_WIDTH } from './export-styles';
+import { IMAGE_SCALE } from './png-parts';
 
 /** The most font files an export takes along. */
 const MAX_FACES = 24;
@@ -25,6 +30,30 @@ const MAX_AVATARS = 60;
 
 /** How long a single fetch may take. */
 const FETCH_MS = 5000;
+
+/** How long the pictures in messages may take, all together. Each has to start within {@link FETCH_MS}. */
+const PICTURES_MS = 30000;
+
+/** How many of them are fetched at once. */
+const PICTURES_AT_ONCE = 6;
+
+/** The largest one that is fetched. */
+const MAX_PICTURE_BYTES = 30000000;
+
+/** The largest one that is taken along as it is, when it is wider than it can be drawn. */
+const MAX_WHOLE_BYTES = 500000;
+
+/** The most bytes of pictures in messages that an export takes along, all together. */
+const MAX_PICTURES_BYTES = 200000000;
+
+/** The most pixels an image has for the width of a picture in a message. */
+const PICTURE_WIDTH = SINGLE_WIDTH * IMAGE_SCALE;
+
+/** How many times as tall as it is wide a picture can be and still be read when it is made to fit a slide. */
+const LONG = 3;
+
+/** The tallest canvas that every browser draws on. */
+const MAX_CANVAS = 16384;
 
 /** What a `@font-face` descriptor may hold, for the ones copied as they are. */
 const SAFE_DESCRIPTOR = /^[\w\s.,%+\-/]*$/;
@@ -300,6 +329,19 @@ export async function fontFaceCss(faces, { inline = false, fetchImpl = globalThi
 }
 
 /**
+ * Give the address the browser loads a picture from.
+ *
+ * On a page that came over https, as those of Qlik Sense do, the browser asks for a picture with an `http:` address
+ * over https instead. What a script asks for, it refuses.
+ *
+ * @param {string} url - The picture's address.
+ * @returns {string} Where to fetch it.
+ */
+function addressLoaded(url) {
+    return globalThis.location?.protocol === 'https:' ? url.replace(/^http:/i, 'https:') : url;
+}
+
+/**
  * Fetch a URL as a blob, within a time and a size.
  *
  * @param {string} url - The address.
@@ -307,19 +349,36 @@ export async function fontFaceCss(faces, { inline = false, fetchImpl = globalThi
  * @param {Function} options.fetchImpl - Fetches a URL.
  * @param {number} options.maxBytes - The largest answer taken.
  * @param {?RegExp} [options.type] - The content type the answer must have.
+ * @param {number} [options.until] - When all of it has to be there, in epoch milliseconds, for an answer that
+ *     may take longer than {@link FETCH_MS} once it has started.
  * @returns {Promise<?Blob>} The answer; null when it failed, took too long, was too big or of another type.
  */
-async function fetchBlob(url, { fetchImpl, maxBytes, type = null }) {
+async function fetchBlob(url, { fetchImpl, maxBytes, type = null, until = null }) {
     if (typeof fetchImpl !== 'function' || maxBytes <= 0) return null;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = setTimeout(() => controller?.abort(), FETCH_MS);
-    try {
-        const response = await fetchImpl(url, {
+    let timer = setTimeout(() => controller?.abort(), FETCH_MS);
+    /**
+     * Ask for it.
+     *
+     * @param {string} cache - Whether an answer the browser has kept will do.
+     * @returns {Promise<Response>} The answer.
+     */
+    const ask = (cache) =>
+        fetchImpl(addressLoaded(url), {
             mode: 'cors',
             credentials: 'same-origin',
             referrerPolicy: 'no-referrer',
             signal: controller?.signal,
+            cache,
         });
+    try {
+        // A picture that was on the sheet was asked for without saying that it would be copied. Some sites, Amazon
+        // S3 for one, allow that only to who says so, and the browser refuses the answer it kept (GOTCHAS 69).
+        const response = await ask('default').catch(() => ask('reload'));
+        if (until !== null) {
+            clearTimeout(timer);
+            timer = setTimeout(() => controller?.abort(), until - Date.now());
+        }
         if (!response?.ok) return null;
         const blob = await response.blob();
         if (blob.size > maxBytes) return null;
@@ -403,5 +462,129 @@ export async function inlineAvatars(urls, { fetchImpl = globalThis.fetch } = {})
     );
     fetched.forEach((url, index) => out.set(url, results[index]));
     for (const url of urls.slice(MAX_AVATARS)) out.set(url, null);
+    return out;
+}
+
+/**
+ * List the pictures in an export's messages.
+ *
+ * @param {object} model - The export model.
+ * @returns {Array<string>} Each picture's address once, as its message gives it.
+ */
+export function pictureUrls(model) {
+    const urls = new Set();
+    for (const row of model.rows) {
+        for (const cell of row.cells ?? []) {
+            if (cell?.message.bodyFormat !== 'markdown') continue;
+            for (const url of pictureAddresses(cell.message.body ?? '')) urls.add(url);
+        }
+    }
+    return [...urls];
+}
+
+/**
+ * Load a picture, to see that the browser can draw it.
+ *
+ * @param {string} src - The picture, as a data URL.
+ * @param {Document} doc - The page.
+ * @returns {Promise<?HTMLImageElement>} The picture; null when it is none, such as a page to sign in on.
+ */
+function loadPicture(src, doc) {
+    return new Promise((resolve) => {
+        const picture = new doc.defaultView.Image();
+        /**
+         * Answer the picture.
+         *
+         * @returns {void}
+         */
+        picture.onload = () => resolve(picture);
+        /**
+         * Answer that it is none.
+         *
+         * @returns {void}
+         */
+        picture.onerror = () => resolve(null);
+        picture.src = src;
+    });
+}
+
+/**
+ * Make a picture as small as an image can show it.
+ *
+ * @param {HTMLImageElement} picture - The picture, loaded.
+ * @param {string} type - Its type. A photograph stays one: written as a PNG it would be larger than it was.
+ * @param {Document} doc - The page.
+ * @returns {Promise<?string>} It as a data URL, or null when the browser did not write it.
+ */
+async function shrink(picture, type, doc) {
+    const canvas = doc.createElement('canvas');
+    canvas.width = PICTURE_WIDTH;
+    canvas.height = Math.round((PICTURE_WIDTH * picture.naturalHeight) / picture.naturalWidth);
+    if (canvas.height > MAX_CANVAS) return null;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => {
+        canvas.toBlob(resolve, type === 'image/jpeg' ? type : 'image/png', 0.9);
+    });
+    return blob && blobToDataUrl(blob);
+}
+
+/**
+ * Fetch the pictures in messages and inline them.
+ *
+ * A photograph from a phone has five times the pixels an image has room for, and a few of them on one image are
+ * more than a browser draws in a reasonable time. So a large one is made smaller first.
+ *
+ * @param {Array<string>} urls - The pictures.
+ * @param {object} [options] - Options.
+ * @param {Function} [options.fetchImpl] - Fetches a URL.
+ * @param {Document} [options.doc] - The page.
+ * @param {number} [options.maxBytes] - The most bytes of them it takes along.
+ * @returns {Promise<Map<string, ?{src: string, long: boolean}>>} Each picture as a data URL, and whether it is too
+ *     tall to be made to fit a slide; null where it could not be had.
+ */
+export async function inlinePictures(
+    urls,
+    { fetchImpl = globalThis.fetch, doc = globalThis.document, maxBytes = MAX_PICTURES_BYTES } = {}
+) {
+    const out = new Map(urls.map((url) => [url, null]));
+    const until = Date.now() + PICTURES_MS;
+    let room = maxBytes;
+    /**
+     * Fetch one picture.
+     *
+     * @param {string} url - Its address.
+     * @returns {Promise<?{src: string, long: boolean}>} The picture, or null.
+     */
+    const inline = async (url) => {
+        const blob = await fetchBlob(url, { fetchImpl, maxBytes: MAX_PICTURE_BYTES, until });
+        const whole = blob && (await blobToDataUrl(blob));
+        const picture = whole && (await loadPicture(whole, doc));
+        if (!picture) return null;
+        const { naturalWidth: width, naturalHeight: height } = picture;
+        const large = blob.size > MAX_WHOLE_BYTES && width > PICTURE_WIDTH;
+        const small = large ? await shrink(picture, blob.type, doc) : null;
+        return {
+            src: small && small.length < whole.length ? small : whole,
+            long: height > LONG * width,
+        };
+    };
+    const waiting = [...urls];
+    /**
+     * Fetch one picture after the other, until there are none left or it has taken too long.
+     *
+     * @returns {Promise<void>} Resolves when there is nothing left to do.
+     */
+    const work = async () => {
+        while (waiting.length && Date.now() < until && room > 0) {
+            const url = waiting.shift();
+            const picture = await inline(url).catch(() => null);
+            room -= picture?.src.length ?? 0;
+            out.set(url, picture);
+        }
+    };
+    await Promise.all(Array.from({ length: PICTURES_AT_ONCE }, work));
     return out;
 }

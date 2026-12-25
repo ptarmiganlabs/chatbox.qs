@@ -11,7 +11,7 @@
  * has. Only the highlight marks keep the module's class names, and the sheet styles them by element.
  */
 import { formatRecipients } from '../chat/recipients';
-import BubbleBody from '../ui/BubbleBody';
+import BubbleBody, { CarriedPictures } from '../ui/BubbleBody';
 import { initials } from '../ui/render-message';
 import { formatCount } from '../util/format';
 import { initialsInk, readableOn } from './export-colors';
@@ -265,6 +265,8 @@ export function footerText(model, part, titled) {
  * @param {number} [props.fit] - How much a slide's content is scaled to fit it, 1 for not at all.
  * @param {number} [props.zoom] - How much a printed page is scaled to fit the paper, 1 for not at all.
  * @param {?Map<string, ?string>} [props.avatars] - Pictures by URL, as they can be drawn.
+ * @param {?Map<string, ?{src: string, long: boolean}>} [props.pictures] - The pictures in its messages, from
+ *     `inlinePictures`; null where the browser loads them itself.
  * @param {?number} [props.kindsMax] - How many kinds to show as chips; null for none.
  * @returns {object} The page.
  */
@@ -282,6 +284,7 @@ export function ExportDocument({
     fit = 1,
     zoom = 1,
     avatars = null,
+    pictures = null,
     kindsMax = null,
 }) {
     const drawn = rows ?? model.rows;
@@ -293,13 +296,17 @@ export function ExportDocument({
     if (zoom !== 1) style['--cx-zoom'] = String(zoom);
     if (size) {
         style.width = `${size.width}px`;
-        if (shape === 'slides') style.height = `${size.height}px`;
+        if (shape === 'slides') {
+            style.height = `${size.height}px`;
+            // Leaves room for the name, a few lines of text and the time, so a tall picture is on one slide.
+            style['--cx-picture-height'] = `${Math.round((size.height * 2) / 3)}px`;
+        }
     }
     // Zoom rather than a transform, so a slide's content that is scaled to fit takes the room it is
     // drawn in, and the footer stays at the foot of the slide.
     const sheetStyle = { width: `${width}px` };
     if (fit !== 1) sheetStyle.zoom = String(fit);
-    return (
+    const page = (
         <div
             className="cx-page"
             data-format={format}
@@ -393,6 +400,7 @@ export function ExportDocument({
             )}
         </div>
     );
+    return <CarriedPictures value={pictures}>{page}</CarriedPictures>;
 }
 
 export default ExportDocument;

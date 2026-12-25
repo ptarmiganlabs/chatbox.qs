@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import BubbleBody from '../../src/ui/BubbleBody';
+import { pictureAddresses } from '../../src/highlight/markdown-projection';
 import { applyCss, objectCss } from '../helpers/stylesheet';
 import { layOutTables } from '../helpers/table-layout';
 
@@ -157,6 +158,39 @@ describe('BubbleBody markdown', () => {
             for (const cell of container.querySelectorAll('th, td')) {
                 expect(cell).toHaveStyle({ fontSize: '9px' });
             }
+        });
+    });
+
+    describe('pictures', () => {
+        it('are left to the browser, by the address they have in the message', () => {
+            const body = '![Sales](/content/Default/sales.png "Last year")';
+            const { container } = render(<BubbleBody body={body} format="markdown" />);
+            const { attributes } = container.querySelector('img');
+            expect([...attributes].map(({ name, value }) => `${name}: ${value}`).sort()).toEqual([
+                'alt: Sales',
+                'src: /content/Default/sales.png',
+                'title: Last year',
+            ]);
+        });
+
+        it.each([
+            ['in a line: ![a](/a.png) and ![](b.png?x=1&amp;y=2 "title")', 2],
+            ['![a][one], ![one][] and ![one]\n\n[one]: https://a.example/1.png', 3],
+            ['![a](</with a space/é.png>) ![b](HTTP://a.example/b.png)', 2],
+            ['| a |\n|---|\n| ![a](/a.png) |\n\n- one\n  - ![b](/b.png)\n\n> # ![c](/c.png)', 3],
+            ['[![a](/a.png)](https://a.example) and a note[^1]\n\n[^1]: ![b](/b.png)', 2],
+            ['**![a](/a.png)** ![a](/a.png)', 2],
+            ['`![a](/a.png)`, \\![b](/b.png) and ! [c](/c.png)\n\n```\n![d](/d.png)\n```', 0],
+            // What react-markdown leaves without an address has none for an export either.
+            ['![a](data:image/png;base64,AAAA) ![b](javascript:alert(1)) ![c]()', 0],
+            ['<img src="/a.png">', 0],
+        ])('are found by an export where they are drawn: %j', (body, count) => {
+            const { container } = render(<BubbleBody body={body} format="markdown" />);
+            const drawn = [...container.querySelectorAll('img')].map((img) =>
+                img.getAttribute('src')
+            );
+            expect(pictureAddresses(body)).toEqual(drawn.filter(Boolean));
+            expect(pictureAddresses(body)).toHaveLength(count);
         });
     });
 
