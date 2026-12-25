@@ -58,6 +58,9 @@ There is no setting for this.
   pixels wide: one conversation and three side by side, messages on both sides, pictures in lists, quotes, links and
   tables, and pictures that arrive late. Also with 300 tables made at random, each with one to three columns of pictures,
   in objects 300, 420 and 700 pixels wide. With 1.2.2, 512 of these 900 were too wide for their message. None is now, and
-  no text runs out of its cell. In Chrome also at 125%, 150% and 200%.
-- In Qlik Sense Enterprise on Windows May 2026, in Chrome, the limit itself was tried: pictures 1,200 and 1,230 pixels wide
-  are 635 wide in a message of 670. What is new for tables was not tried there yet.
+  no text runs out of its cell. In Chrome also at 125%, 150% and 200%. Another 300 tables had icons of 16 to 48 pixels
+  beside numbers.
+- Tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with messages on both sides: 35 with photos, logos,
+  icons and tables, and 200 with tables made at random. One conversation and three side by side, on the sheet, in every
+  format of **Export conversation…** and in Qlik Sense's own **Download as...**. Pictures 1,230 pixels wide are 702 wide in
+  a message of 737. With three conversations, 110 of the 200 tables were too wide on the sheet before, and none is now.

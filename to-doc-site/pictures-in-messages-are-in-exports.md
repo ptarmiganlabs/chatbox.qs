@@ -70,8 +70,10 @@ and other storage that is set up like it, even when copying was allowed. Those a
 ## What it does not change
 
 - **PDF files** already had the pictures in messages.
-- **The sheet**, and Qlik Sense's own **Download as...**, already had the pictures. That large ones fit their message there
-  is new in the same version: see _Large pictures fit their message_.
+- **The sheet** already had the pictures. That large ones fit their message there is new in the same version: see _Large
+  pictures fit their message_.
+- **Qlik Sense's own Download as...** has a picture only if it has loaded by the time Qlik Sense draws the file. A large
+  photo can be missing there. **Export conversation…** waits for the pictures.
 - **Plain text messages.** With **Message body** set to **Plain text**, a picture is shown as it was typed.
 - **An animated picture** does not move in a PNG. It shows its first frame. In an HTML file it moves, unless it was large
   enough to be made smaller.
@@ -104,3 +106,5 @@ There is no setting for this.
 - Both were tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with pictures from two content libraries,
   one of them with a space in its name, and one picture that is gone. PNG: one tall image, slides, and conversations side
   by side. HTML: also with a picture from a website that allows copying and one from a website that does not.
+- Qlik Sense's own **Download as...** was tried there with two photos of 1,230 pixels in a content library. Of ten images
+  of the same object, eight had neither photo and two had only the first. The icons and logos were there.

@@ -36,4 +36,6 @@ There is no setting for this.
   it does in the object. For messages on the right that is true from 1.2.3 on.
 - Checked with a test page that makes real exports, in Chrome and in Safari's engine: a table with five columns on both
   sides, in one conversation and in three, as PDF, HTML, one tall image and slides. In Chrome also with 1.2.1.
-- Not tried in Qlik Sense yet.
+- Tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with 200 messages that have tables made at random, half
+  of them on the right. In an HTML file with three conversations, 83 of the 100 tables on the right were too wide before,
+  and 51 covered the conversation beside them, by up to 421 pixels. None does now, in any format.
