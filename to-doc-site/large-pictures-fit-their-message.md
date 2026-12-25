@@ -18,12 +18,16 @@ A large picture made its table as wide as itself, and the text beside it as smal
 Now the picture gives way to the text:
 
 - **Large pictures get narrower first**, before anything is done to the text in the table.
-- **An icon keeps its size.** So do badges and logos, unless the table has too little room for its text.
+- **Icons, badges and logos keep their size** as long as the table has room for that. In a very narrow table they get
+  smaller too, but an icon stays large enough to see.
 - **In a table with many columns, in a narrow object, a photo can be as small as an icon.** Put the picture above or
   below the table when it has to be seen in detail.
 
-In files made with **Export conversation…**, large pictures already fitted. Icons in a table did not: beside a long text
-they became too small to see. They keep their size there as well now.
+In files made with **Export conversation…**, large pictures already fitted. Tables with pictures had two other faults
+there, and both are gone:
+
+- Beside a long text, an icon became too small to see.
+- A word or a number beside a picture could be printed over the next column.
 
 ### Tall pictures
 

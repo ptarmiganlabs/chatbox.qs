@@ -351,6 +351,16 @@ describe('fitTables', () => {
             expect(onOneLine(table)).toEqual(['Finished']);
         });
 
+        it('draws an icon no wider than the room that its column keeps for it, beside a number', () => {
+            page.room = 160;
+            const table = draw(['412', ...MONTHS]);
+            const icon = addPicture(table, 0, 32);
+            fitTables([table]);
+            // The number stays on the icon's line. With a wider icon, it would stick out of its cell.
+            expect(onOneLine(table)).toContain('412');
+            expect(widthsOf(icon)).toEqual(['min(32px, 2em)', 'min(32px, 2em)']);
+        });
+
         it('goes by the width a tall one has where its height is limited, as on a slide', () => {
             const table = draw(['', '', '58,892']);
             const [tall, icon] = [addPicture(table, 0, 300, 1200), addPicture(table, 1, 16)];

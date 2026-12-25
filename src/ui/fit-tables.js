@@ -156,7 +156,8 @@ function upTo(whole, limit) {
  *
  * @param {string} [least] - The least width of a picture, unless it is narrower itself. Without it, it keeps
  *     all of its own width.
- * @param {string} [most] - The width it has where there is room. Without it, as much as it can get.
+ * @param {string} [most] - The width that one larger than an icon has where there is room. Without it, as much
+ *     as it can get.
  * @returns {function(Element): function(): void} The way to do it.
  */
 const sizePictures = (least, most) => (table) => {
@@ -168,7 +169,8 @@ const sizePictures = (least, most) => (table) => {
     return () => {
         for (const { cell, style, whole } of pictures) {
             style.minWidth = upTo(whole, least);
-            style.width = most ? upTo(whole, most) : '';
+            // A number stays on one line with an icon, and the column has room for the least of both.
+            style.width = most ? upTo(whole, whole > ICON ? most : least) : '';
             // A large one takes up its whole line. A word that had to stay on it would stick out of the cell.
             if (whole > ICON) cell.style.whiteSpace = '';
         }

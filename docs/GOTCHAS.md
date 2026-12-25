@@ -1280,8 +1280,9 @@ an export of one conversation, and could not be seen in one of three.
 
 So `fitTables()` gives the pictures in a table a least width too. At first it is all of their own, so a table that fits
 looks as it did. In a table that is too wide they get narrower before the text gets smaller, and then once more before
-the text gets as small as the time. A photo can end up as small as an icon, and an icon hardly changes. These numbers
-come from 300 random tables with pictures, at three widths. Try another order on many tables before changing it.
+the text gets as small as the time. A photo can end up as small as an icon. An icon of 16 pixels keeps its size, and a
+larger one gets no narrower than twice the size of the text. These numbers come from 300 random tables with pictures, at
+three widths. Try another order on many tables before changing it.
 
 What cost time:
 
@@ -1296,11 +1297,15 @@ What cost time:
   how wide it is at the height it gets.
 - **A word that has to stay on its line sticks out of a cell with a large picture**, which takes up the whole line. A
   word stays beside an icon, and may go below anything larger.
+- **The room that a column keeps for a picture is its least width, not the width it is drawn at.** An icon that was drawn
+  wider pushed the number beside it up to 12 pixels into the next column. The test pages only had icons of 16 and 24
+  pixels, where that hardly shows. Qlik Sense's own icon of 32 pixels showed it. So an icon is drawn at its least width.
 
 **Rule:** a limit in percent takes away the least width of what it limits. Look at it in a table, beside a long text.
 
 _Guard: `test/unit/fit-tables.test.js`, "with pictures", and the test of `keepFitted` with a picture that has loaded;
 `test/component/bubble-body.test.jsx`, "are as wide as their message at the most" and "is fitted to a picture that loads
 at once, as one does that the browser has kept". jsdom loads no pictures and lays nothing out, so their sizes are made
-up, and `test/helpers/table-layout.js` treats them as a browser does. After a change, look at a table with an icon, a
-photo and a long text, in an object 300 pixels wide and in an export of three conversations, in Safari as well._
+up, and `test/helpers/table-layout.js` treats them as a browser does. After a change, look at a table with a photo, a long
+text, and icons of 16, 32 and 48 pixels beside numbers, in an object 300 pixels wide and in an export of three
+conversations, in Safari as well._
