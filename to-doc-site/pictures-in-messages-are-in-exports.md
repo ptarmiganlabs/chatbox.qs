@@ -100,6 +100,6 @@ There is no setting for this.
   website.
 - HTML files were opened from a disk, in both engines: twelve such photos make a file of 34 MB in 0.6 seconds, and 120 of
   them one of 58 MB in 2.5 seconds.
-- PNG exports were tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with pictures from two content
-  libraries, one of them with a space in its name: one tall image, slides, and conversations side by side. HTML exports
-  have not been tried there yet.
+- Both were tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with pictures from two content libraries,
+  one of them with a space in its name, and one picture that is gone. PNG: one tall image, slides, and conversations side
+  by side. HTML: also with a picture from a website that allows copying and one from a website that does not.

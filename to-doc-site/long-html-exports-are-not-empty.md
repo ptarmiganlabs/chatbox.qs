@@ -47,3 +47,6 @@ There is no setting for this.
 - Checked with a test page that makes real exports in Chrome: 5,000 messages with an avatar of 140 KB make an empty page
   with 1.2.2, and one with all 5,000 now. A file of 398 MB was made in 1.5 seconds and opened in 1.3. Safari's engine
   wrote a file of 376 MB with 1.2.2 as well; where its own limit is was not looked for.
+- Tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with avatars of 100 KB and more from a content
+  library. 12,000 messages made a file of 7 MB with all of them in it, and initials. With 1,000 messages the avatars had
+  room, in a file of 91 MB.
