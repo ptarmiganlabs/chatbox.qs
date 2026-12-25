@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
-    avatarUrls,
+    countAvatars,
+    countPictures,
     cssString,
     facesFromFiles,
+    filePictures,
     fontFaceCss,
     fontFamilies,
     inlineAvatars,
     inlinePictures,
-    pictureUrls,
 } from '../../src/export/export-assets';
 
 const SENSE_FONTS = [
@@ -78,7 +79,7 @@ describe('avatars', () => {
         message: { author: { avatarUrl: url } },
     });
 
-    it('lists each picture shown once, only where the sender is shown', () => {
+    it('counts how often each is shown, only where the sender is', () => {
         const model = {
             avatars: true,
             rows: [
@@ -88,10 +89,14 @@ describe('avatars', () => {
                     kind: 'messages',
                     cells: [cell('https://a/1.png'), cell('https://a/2.png', false)],
                 },
+                { kind: 'messages', cells: [cell('https://a/3.png'), cell(null)] },
             ],
         };
-        expect(avatarUrls(model)).toEqual(['https://a/1.png']);
-        expect(avatarUrls({ ...model, avatars: false })).toEqual([]);
+        expect([...countAvatars(model)]).toEqual([
+            ['https://a/1.png', 2],
+            ['https://a/3.png', 1],
+        ]);
+        expect(countAvatars({ ...model, avatars: false }).size).toBe(0);
     });
 
     it('inlines what can be fetched, and maps the rest to null', async () => {
@@ -130,6 +135,7 @@ describe('pictures in messages', () => {
     let canvases;
     /** A page that loads such a picture, and draws one on a canvas: jsdom does neither. */
     const page = (written = (canvas) => `${canvas.width}x${canvas.height}`) => ({
+        baseURI: 'https://sense.example/sense/app/1',
         defaultView: {
             Image: class {
                 set src(src) {
@@ -157,15 +163,19 @@ describe('pictures in messages', () => {
         vi.unstubAllGlobals();
     });
 
-    it('lists each once, only from messages that show them', () => {
-        const cell = (body, bodyFormat = 'markdown') => ({ message: { body, bodyFormat } });
+    const cell = (body, bodyFormat = 'markdown') => ({ message: { body, bodyFormat } });
+
+    it('counts how often each is shown, only in messages that show them', () => {
         const rows = [
             { kind: 'day' },
             { kind: 'messages', cells: [cell('![a](/a.png) ![b](/b.png)'), null] },
             { kind: 'messages', cells: [cell('![b](/b.png)'), cell('![c](/c.png)', 'text')] },
             { kind: 'messages', cells: [cell(undefined)] },
         ];
-        expect(pictureUrls({ rows })).toEqual(['/a.png', '/b.png']);
+        expect([...countPictures({ rows })]).toEqual([
+            ['/a.png', 1],
+            ['/b.png', 2],
+        ]);
     });
 
     it('takes along what can be had, and maps the rest to null', async () => {
@@ -304,5 +314,118 @@ describe('pictures in messages', () => {
         };
         expect(await arrivesIn(20000)).toBe(true);
         expect(await arrivesIn(31000)).toBe(false);
+    });
+
+    describe('for an HTML file', () => {
+        /** A conversation that shows each picture in a message of its own. */
+        const showing = (...urls) => ({
+            rows: urls.map((url) => ({ kind: 'messages', cells: [cell(`![x](${url})`)] })),
+        });
+        /** Give the pictures in its messages, as the file gets them. */
+        const inFile = async (model, options) =>
+            (await filePictures(model, { doc: page(), ...options })).pictures;
+        /** Tell which of them are in the file. */
+        const heldOf = (map) => [...map].filter(([, value]) => value).map(([url]) => url);
+        /** Answers with a picture as large as its name says. */
+        const bySize = async (url) => picture('300x200', { bytes: +/(\d+)\.png/.exec(url)[1] });
+
+        it('are held by it, or linked to where another site has them', async () => {
+            const refused = 'https://a.example/refused.png';
+            const urls = [
+                '/chart.png',
+                'https://a.example/chart.png',
+                refused,
+                // Whole: a file has no site of its own to complete an address with.
+                '//a.example/refused.png',
+                'http://a.example/refused.png',
+                // Nobody gets in on the page's own server from a file.
+                '/gone.png',
+                'gone.png',
+                'https://sense.example/gone.png',
+                'http://sense.example/gone.png',
+                // No such address, and no picture.
+                'http://%5B',
+                'mailto:ada@a.example',
+            ];
+            const fetchImpl = async (url) =>
+                url.endsWith('/chart.png') ? picture('300x200') : { ok: false };
+            const map = await inFile(showing(...urls), { fetchImpl });
+            expect([...map.keys()]).toEqual(urls);
+            const [own, others, ...rest] = map.values();
+            expect([own, others].map(({ src, linked }) => [read(src), linked])).toEqual([
+                ['image/png 300x200', false],
+                ['image/png 300x200', false],
+            ]);
+            expect(rest).toEqual([
+                { src: refused, linked: true },
+                { src: refused, linked: true },
+                { src: 'http://a.example/refused.png', linked: true },
+                ...Array(6).fill(null),
+            ]);
+        });
+
+        describe('that are large', () => {
+            const urls = Array.from({ length: 5 }, (_, index) => `/${index}.jpg`);
+            const photo = () => picture('4000x3000', { type: 'image/jpeg', bytes: 600000 });
+            const sizes = async (maxDetailed, fetchImpl = async () => photo()) => {
+                const map = await inFile(showing(...urls), { fetchImpl, maxDetailed });
+                return [...map.values()].map((value) => value && read(value.src));
+            };
+
+            it('keep the detail that a reader can zoom in to, unless there are many', async () => {
+                // Five of 35 characters each, as they are written.
+                expect(await sizes(176)).toEqual(Array(5).fill('image/jpeg 2560x1920'));
+                expect(await sizes(175)).toEqual(Array(5).fill('image/jpeg 1160x870'));
+            });
+
+            it('are not lost when they cannot be had once more, to be made smaller', async () => {
+                const asked = new Set();
+                const fetchImpl = async (url) => {
+                    const again = asked.has(url);
+                    asked.add(url);
+                    return again && url === '/2.jpg' ? { ok: false } : photo();
+                };
+                expect(await sizes(175, fetchImpl)).toEqual([
+                    'image/jpeg 1160x870',
+                    'image/jpeg 1160x870',
+                    'image/jpeg 2560x1920',
+                    'image/jpeg 1160x870',
+                    'image/jpeg 1160x870',
+                ]);
+            });
+        });
+
+        it('are in it every time they are shown, up to what a browser can write', async () => {
+            const model = showing('/300.png', '/60.png', '/300.png', '/30.png', '/300.png');
+            const held = async (maxBytes) =>
+                heldOf(await inFile(model, { fetchImpl: bySize, maxBytes }));
+            // 422 characters three times, 102 and 62.
+            expect(await held(1430)).toEqual(['/300.png', '/60.png', '/30.png']);
+            expect(await held(1429)).toEqual(['/300.png', '/60.png']);
+            expect(await held(1265)).toEqual(['/60.png', '/30.png']);
+        });
+
+        it('leave the avatars what room there is, each time one is shown', async () => {
+            const row = (avatarUrl) => ({
+                kind: 'messages',
+                cells: [
+                    {
+                        showAuthor: true,
+                        message: { ...cell('![x](/300.png)').message, author: { avatarUrl } },
+                    },
+                ],
+            });
+            const rows = ['/60.png', '/60.png', '/30.png'].map(row);
+            const held = async (maxBytes) => {
+                const options = { fetchImpl: bySize, doc: page(), maxBytes };
+                const { pictures, avatars } = await filePictures({ avatars: true, rows }, options);
+                expect([...avatars.keys()]).toEqual(['/60.png', '/30.png']);
+                return [heldOf(pictures), heldOf(avatars)];
+            };
+            // The picture has 1266 of them, one face 102 characters twice, the other 62.
+            expect(await held(1532)).toEqual([['/300.png'], ['/60.png', '/30.png']]);
+            expect(await held(1531)).toEqual([['/300.png'], ['/60.png']]);
+            expect(await held(1469)).toEqual([['/300.png'], ['/30.png']]);
+        });
     });
 });

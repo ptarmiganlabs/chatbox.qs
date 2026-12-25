@@ -57,6 +57,26 @@ const TABLES = {
     },
 };
 
+/** A message with a picture that can be had and one that cannot, and one with the first again. */
+const PICTURES = {
+    ...VIEW,
+    conversation: {
+        ...VIEW.conversation,
+        messages: [
+            message('1', '![Sales](/sales.png) ![Costs](/costs.png)', { bodyFormat: 'markdown' }),
+            message('2', '![Sales](/sales.png)', { bodyFormat: 'markdown' }),
+        ],
+    },
+};
+
+/** Has only the first of them, for whoever asks. */
+const hasSales = async (url) => ({
+    ok: url === '/sales.png',
+    blob: async () => new Blob(['sales'], { type: 'image/png' }),
+});
+
+const SALES = `data:image/png;base64,${btoa('sales')}`;
+
 /** Tell of each table in a page whether it was fitted to its message. */
 const fitted = (page) =>
     [...page.querySelectorAll('.cx-body table')].map((table) => table.hasAttribute('data-tight'));
@@ -92,6 +112,8 @@ function catchSaves() {
     });
     return saved;
 }
+
+const RealImage = document.defaultView.Image;
 
 describe('runExport as HTML', () => {
     let saved;
@@ -148,6 +170,77 @@ describe('runExport as HTML', () => {
         expect(frame.compatMode).toBe('CSS1Compat');
         // The screen's own scale is undone while the tables are measured, and is no business of the file's.
         expect(file).not.toContain('zoom: 1');
+    });
+
+    describe('with pictures in its messages', () => {
+        beforeEach(() => {
+            globalThis.fetch = vi.fn(hasSales);
+            document.defaultView.Image = class {
+                /** Loads whatever it is given. */
+                set src(url) {
+                    queueMicrotask(() => this.onload());
+                }
+            };
+        });
+        afterEach(() => {
+            document.defaultView.Image = RealImage;
+        });
+        /** Export some messages, and read the file. */
+        const read = async (...bodies) => {
+            const messages = bodies.map((body, index) =>
+                message(String(index + 1), body, { bodyFormat: 'markdown' })
+            );
+            const view = { ...VIEW, conversation: { ...VIEW.conversation, messages } };
+            const { text } = await runExport({ view, choice: { format: 'html', lane: null } });
+            const file = await saved.at(-1).blob.text();
+            return { text, page: new DOMParser().parseFromString(file, 'text/html') };
+        };
+
+        it('holds them, wherever it is opened, and says how many it does not', async () => {
+            const notice = await runExport({ view: PICTURES, choice: { format: 'html' } });
+            expect(notice.text).toBe('Saved 2 messages as HTML. 1 picture could not be included.');
+            const elsewhere = '![Rent](//a.example/rent.png "Last year")';
+            const { text, page } = await read('![Sales](/sales.png)', elsewhere);
+            expect(text).toBe('Saved 2 messages as HTML. 1 picture is linked, not included.');
+            const drawn = [...page.querySelectorAll('.cx-body img')];
+            expect(drawn.map((each) => each.getAttribute('src'))).toEqual([
+                SALES,
+                'http://a.example/rent.png',
+            ]);
+            const others = [1, 2].map((id) => `![x](//a.example/${id}.png) ![x](/${id}.png)`);
+            expect((await read('![Sales](/sales.png)', ...others)).text).toBe(
+                'Saved 3 messages as HTML. 2 pictures are linked, not included.' +
+                    ' 2 pictures could not be included.'
+            );
+            expect((await read('![Sales](/sales.png)')).text).toBe('Saved 1 message as HTML');
+        });
+
+        it('waits for one in a table, which makes its column wider, and for no other', async () => {
+            let wait;
+            onFrame((win) => {
+                const page = layOutTables(1000, win);
+                Object.defineProperty(win.HTMLImageElement.prototype, 'complete', { value: false });
+                // As if the table was too wide for its message with the picture in it.
+                wait = vi.fn(async () => (page.room = 150));
+                win.HTMLImageElement.prototype.decode = wait;
+            });
+            const table = TABLES.conversation.messages[0].body;
+            const inTable = await read(table.replace('North', '![Sales](/sales.png) North'));
+            expect(wait).toHaveBeenCalledTimes(1);
+            expect(fitted(inTable.page)).toEqual([true]);
+            await read(`![Sales](/sales.png)\n\n${table}`);
+            expect(wait).not.toHaveBeenCalled();
+        });
+    });
+
+    it('saves no empty file, which is what Chrome writes when it is too long', async () => {
+        vi.spyOn(XMLSerializer.prototype, 'serializeToString').mockReturnValue('');
+        const notice = await runExport({ view: VIEW, choice: { format: 'html' } });
+        expect(notice).toEqual({
+            level: 'error',
+            text: 'The export did not work: the conversation is too long for one file',
+        });
+        expect(saved).toHaveLength(0);
     });
 
     it('answers null with nothing to export, and saves nothing', async () => {
@@ -213,20 +306,6 @@ describe('runExport as PNG', () => {
         'cx-day-label': '16.5px',
         'cx-msg': '87.3906px',
         'cx-footer': '18px',
-    };
-    const RealImage = document.defaultView.Image;
-    /** A message with a picture that can be had and one that cannot, and one with the first again. */
-    const PICTURES = {
-        ...VIEW,
-        conversation: {
-            ...VIEW.conversation,
-            messages: [
-                message('1', '![Sales](/sales.png) ![Costs](/costs.png)', {
-                    bodyFormat: 'markdown',
-                }),
-                message('2', '![Sales](/sales.png)', { bodyFormat: 'markdown' }),
-            ],
-        },
     };
     let drawImage;
 
@@ -300,10 +379,7 @@ describe('runExport as PNG', () => {
     /** Stand in for the canvas and for what saves a file: jsdom has neither. */
     function mockCanvas() {
         catchSaves();
-        globalThis.fetch = vi.fn(async (url) => ({
-            ok: url === '/sales.png',
-            blob: async () => new Blob(['sales'], { type: 'image/png' }),
-        }));
+        globalThis.fetch = vi.fn(hasSales);
         const canvas = document.defaultView.HTMLCanvasElement.prototype;
         drawImage = vi.fn();
         vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage });
@@ -364,8 +440,6 @@ describe('runExport as PNG', () => {
     });
 
     describe('with pictures in its messages', () => {
-        const sales = `data:image/png;base64,${btoa('sales')}`;
-
         it('carries them inside it, and says how many it is without', async () => {
             const { notice, drawn } = await draw({ view: PICTURES });
             expect(notice).toEqual({
@@ -374,7 +448,7 @@ describe('runExport as PNG', () => {
             });
             const [{ svg }] = drawn;
             const pictures = [...svg.querySelectorAll('.cx-body img')];
-            expect(pictures.map((each) => each.getAttribute('src'))).toEqual([sales, sales]);
+            expect(pictures.map((each) => each.getAttribute('src'))).toEqual([SALES, SALES]);
             expect(svg.querySelector('[data-no-picture]').textContent).toBe('Picture: Costs');
             expect(globalThis.fetch.mock.calls.map(([url]) => url)).toEqual([
                 '/sales.png',

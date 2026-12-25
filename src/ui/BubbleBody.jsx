@@ -84,7 +84,7 @@ function FittedTable({ children }) {
 }
 
 /**
- * The pictures of an export that has to carry them (`inlinePictures`), by the address each has in its message.
+ * The pictures of an export that has to carry them (`export-assets.js`), by the address each has in its message.
  * Null everywhere else: on the sheet the browser loads every picture itself.
  */
 export const CarriedPictures = createContext(null);
@@ -103,7 +103,8 @@ function Picture({ src, alt, title }) {
     if (!carried) return <img src={src} alt={alt} title={title} />;
     const picture = carried.get(src);
     if (!picture) return <span data-no-picture="">{alt ? `Picture: ${alt}` : 'Picture'}</span>;
-    return <img src={picture.src} alt={alt} data-long={picture.long ? '' : undefined} />;
+    const long = picture.long ? '' : undefined;
+    return <img src={picture.src} alt={alt} title={title} data-long={long} />;
 }
 
 /** The elements react-markdown renders with components of ours; one object, not one per render. */

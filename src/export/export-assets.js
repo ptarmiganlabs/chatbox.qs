@@ -8,8 +8,9 @@
  * too, and a box with its description stands for one that cannot be had. A PDF is printed from a frame that has none
  * of the page's fonts either, and gets the same rules with their addresses. Its pictures the browser loads itself.
  *
- * The HTML file names the theme's font but carries none: a font file is not ours to hand out, and the
- * reader's own system font stands in.
+ * The HTML file holds its pictures as well: an address on the Qlik Sense server is worth nothing where it is opened.
+ * It names the theme's font but carries none: a font file is not ours to hand out, and the reader's own system font
+ * stands in.
  */
 
 import { pictureAddresses } from '../highlight/markdown-projection';
@@ -48,6 +49,15 @@ const MAX_PICTURES_BYTES = 200000000;
 
 /** The most pixels an image has for the width of a picture in a message. */
 const PICTURE_WIDTH = SINGLE_WIDTH * IMAGE_SCALE;
+
+/** The most pixels a large picture is wide in an HTML file, whose reader can zoom in to read a screenshot. */
+const DETAILED_WIDTH = 2560;
+
+/** The most bytes of pictures in an HTML file for them to be that wide. More are made as small as for an image. */
+const MAX_DETAILED_BYTES = 50000000;
+
+/** The most bytes of avatars and pictures in an HTML file. Chrome writes no page over 536,870,888 (GOTCHAS 70). */
+const MAX_FILE_BYTES = 400000000;
 
 /** How many times as tall as it is wide a picture can be and still be read when it is made to fit a slide. */
 const LONG = 3;
@@ -421,21 +431,21 @@ export function blobToDataUrl(blob) {
 }
 
 /**
- * List the avatars an export shows.
+ * Count the avatars an export shows.
  *
  * @param {object} model - The export model.
- * @returns {Array<string>} Each picture's URL once.
+ * @returns {Map<string, number>} How many times each is shown, by its URL.
  */
-export function avatarUrls(model) {
-    if (!model?.avatars) return [];
-    const urls = new Set();
+export function countAvatars(model) {
+    const times = new Map();
+    if (!model?.avatars) return times;
     for (const row of model.rows) {
         for (const cell of row.cells ?? []) {
             const url = cell?.showAuthor ? cell.message.author?.avatarUrl : null;
-            if (url) urls.add(url);
+            if (url) times.set(url, (times.get(url) ?? 0) + 1);
         }
     }
-    return [...urls];
+    return times;
 }
 
 /**
@@ -466,20 +476,22 @@ export async function inlineAvatars(urls, { fetchImpl = globalThis.fetch } = {})
 }
 
 /**
- * List the pictures in an export's messages.
+ * Count the pictures in an export's messages.
  *
  * @param {object} model - The export model.
- * @returns {Array<string>} Each picture's address once, as its message gives it.
+ * @returns {Map<string, number>} How many times each is shown, by its address as its message gives it.
  */
-export function pictureUrls(model) {
-    const urls = new Set();
+export function countPictures(model) {
+    const times = new Map();
     for (const row of model.rows) {
         for (const cell of row.cells ?? []) {
             if (cell?.message.bodyFormat !== 'markdown') continue;
-            for (const url of pictureAddresses(cell.message.body ?? '')) urls.add(url);
+            for (const url of pictureAddresses(cell.message.body ?? '')) {
+                times.set(url, (times.get(url) ?? 0) + 1);
+            }
         }
     }
-    return [...urls];
+    return times;
 }
 
 /**
@@ -509,17 +521,18 @@ function loadPicture(src, doc) {
 }
 
 /**
- * Make a picture as small as an image can show it.
+ * Make a picture smaller.
  *
  * @param {HTMLImageElement} picture - The picture, loaded.
  * @param {string} type - Its type. A photograph stays one: written as a PNG it would be larger than it was.
+ * @param {number} width - How many pixels wide to make it.
  * @param {Document} doc - The page.
  * @returns {Promise<?string>} It as a data URL, or null when the browser did not write it.
  */
-async function shrink(picture, type, doc) {
+async function shrink(picture, type, width, doc) {
     const canvas = doc.createElement('canvas');
-    canvas.width = PICTURE_WIDTH;
-    canvas.height = Math.round((PICTURE_WIDTH * picture.naturalHeight) / picture.naturalWidth);
+    canvas.width = width;
+    canvas.height = Math.round((width * picture.naturalHeight) / picture.naturalWidth);
     if (canvas.height > MAX_CANVAS) return null;
     const context = canvas.getContext('2d');
     if (!context) return null;
@@ -542,12 +555,18 @@ async function shrink(picture, type, doc) {
  * @param {Function} [options.fetchImpl] - Fetches a URL.
  * @param {Document} [options.doc] - The page.
  * @param {number} [options.maxBytes] - The most bytes of them it takes along.
+ * @param {number} [options.maxWidth] - The most pixels a large one stays wide.
  * @returns {Promise<Map<string, ?{src: string, long: boolean}>>} Each picture as a data URL, and whether it is too
  *     tall to be made to fit a slide; null where it could not be had.
  */
 export async function inlinePictures(
     urls,
-    { fetchImpl = globalThis.fetch, doc = globalThis.document, maxBytes = MAX_PICTURES_BYTES } = {}
+    {
+        fetchImpl = globalThis.fetch,
+        doc = globalThis.document,
+        maxBytes = MAX_PICTURES_BYTES,
+        maxWidth = PICTURE_WIDTH,
+    } = {}
 ) {
     const out = new Map(urls.map((url) => [url, null]));
     const until = Date.now() + PICTURES_MS;
@@ -564,8 +583,8 @@ export async function inlinePictures(
         const picture = whole && (await loadPicture(whole, doc));
         if (!picture) return null;
         const { naturalWidth: width, naturalHeight: height } = picture;
-        const large = blob.size > MAX_WHOLE_BYTES && width > PICTURE_WIDTH;
-        const small = large ? await shrink(picture, blob.type, doc) : null;
+        const large = blob.size > MAX_WHOLE_BYTES && width > maxWidth;
+        const small = large ? await shrink(picture, blob.type, maxWidth, doc) : null;
         return {
             src: small && small.length < whole.length ? small : whole,
             long: height > LONG * width,
@@ -587,4 +606,89 @@ export async function inlinePictures(
     };
     await Promise.all(Array.from({ length: PICTURES_AT_ONCE }, work));
     return out;
+}
+
+/**
+ * Give the address of a picture that an HTML file can link to, wherever it is opened.
+ *
+ * @param {string} url - The picture's address, as its message gives it.
+ * @param {Document} doc - The page.
+ * @returns {?string} The whole address; null for one on the page's own server, which lets in only who is signed in.
+ */
+function addressElsewhere(url, doc) {
+    try {
+        const { protocol, host, href } = new URL(url, doc.baseURI);
+        return /^https?:$/.test(protocol) && host !== new URL(doc.baseURI).host ? href : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Get the avatars, and the pictures in messages, ready for an HTML file.
+ *
+ * The file holds them, so that they are there wherever it is opened. A picture that it cannot hold is linked to, when
+ * it is on another site: the reader's own browser may well show it.
+ *
+ * @param {object} model - The export model.
+ * @param {object} [options] - Options.
+ * @param {Function} [options.fetchImpl] - Fetches a URL.
+ * @param {Document} [options.doc] - The page.
+ * @param {number} [options.maxBytes] - The most bytes of them the file holds.
+ * @param {number} [options.maxDetailed] - The most bytes of pictures in messages for large ones to stay
+ *     {@link DETAILED_WIDTH} wide.
+ * @returns {Promise<{pictures: Map<string, ?{src: string, linked: boolean}>, avatars: Map<string, ?string>}>} Where
+ *     each is loaded from, in the file or out of it; null for one that the file has to do without.
+ */
+export async function filePictures(
+    model,
+    {
+        fetchImpl,
+        doc = globalThis.document,
+        maxBytes = MAX_FILE_BYTES,
+        maxDetailed = MAX_DETAILED_BYTES,
+    } = {}
+) {
+    const shown = countPictures(model);
+    const urls = [...shown.keys()];
+    const detailed = { maxBytes: maxDetailed, maxWidth: DETAILED_WIDTH };
+    let held = await inlinePictures(urls, { fetchImpl, doc, ...detailed });
+    /**
+     * Tell how much of the file a picture takes up. It is in there once for every time it is shown.
+     *
+     * @param {?string} src - The picture, as a data URL.
+     * @param {number} times - How many times it is shown.
+     * @returns {number} Bytes; 0 for one that could not be had.
+     */
+    const bytesOf = (src, times) => (src?.length ?? 0) * times;
+    const all = urls.reduce((sum, url) => sum + bytesOf(held.get(url)?.src, shown.get(url)), 0);
+    if (all >= maxDetailed) {
+        const smaller = await inlinePictures(urls, { fetchImpl, doc });
+        held = new Map(urls.map((url) => [url, smaller.get(url) ?? held.get(url)]));
+    }
+    let room = maxBytes;
+    /**
+     * Give a picture its room in the file.
+     *
+     * @param {?string} src - The picture, as a data URL.
+     * @param {number} times - How many times it is shown.
+     * @returns {?string} The picture; null when it could not be had, or there is no room for it.
+     */
+    const hold = (src, times) => {
+        const bytes = bytesOf(src, times);
+        if (bytes === 0 || bytes > room) return null;
+        room -= bytes;
+        return src;
+    };
+    const pictures = new Map();
+    for (const [url, times] of shown) {
+        const src = hold(held.get(url)?.src, times);
+        const address = src ? null : addressElsewhere(url, doc);
+        pictures.set(url, src || address ? { src: src ?? address, linked: !src } : null);
+    }
+    // After what the messages say, since initials can stand in for a face.
+    const faces = countAvatars(model);
+    const avatars = await inlineAvatars([...faces.keys()], { fetchImpl });
+    for (const [url, src] of avatars) avatars.set(url, hold(src, faces.get(url)));
+    return { pictures, avatars };
 }

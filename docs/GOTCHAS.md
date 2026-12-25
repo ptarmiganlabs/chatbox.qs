@@ -1201,7 +1201,10 @@ be inside it as a data URL. Fonts and avatars were, from the start. The pictures
 1.0.0 to 1.2.2 each one was a broken-picture icon with its description. The image also had a long empty end, because it
 was measured in the export's frame, where the pictures had loaded. The PDF is printed from that frame, and was right.
 
-`inlinePictures` in `src/export/export-assets.js` now fetches them first. What cost time:
+An HTML file had each picture's address, as the message has it. `/content/Default/sales.png` is a picture in a content
+library on the sheet, and nothing in a file on someone's own disk. Neither is `//a.example/sales.png`.
+
+`inlinePictures` in `src/export/export-assets.js` now fetches them first, for both. What cost time:
 
 - **A picture that is on the sheet can be refused, when the same picture on its own is not.** An `<img>` asks for a
   picture without saying which page it is for. Amazon S3, and other storage set up like it, sends
@@ -1219,16 +1222,42 @@ was measured in the export's frame, where the pictures had loaded. The PDF is pr
 - **A picture as tall as a slide ends up on several.** The time below it goes on the next one, and the picture is cut
   in two when text comes before it. So on a slide a picture is at most two thirds of the slide's height. One more than
   three times as tall as it is wide would then be too narrow to read, and is cut instead.
+- **A picture is in an HTML file once for every message that shows it.** A large one can therefore make a very large
+  file, however few there are. The reader of a file can also zoom in on a screenshot. So a large picture stays 2560
+  pixels wide in a file, until they are 50 MB together, and is as small as in an image after that.
 
 A picture that cannot be had is a box with its description, and the notice says how many there are. There is no way
-around a site that does not allow it. A canvas with such a picture on it cannot be read either.
+around a site that does not allow it. A canvas with such a picture on it cannot be read either. An HTML file links to
+one on another site instead, with its whole address, since the browser that opens the file may well show it.
 
-**Rule:** what an image shows has to be inside it, and loaded, before the image is measured. Try a new kind of content
-with an address on another site too, after the sheet has shown it.
+**Rule:** what an image or a file shows has to be inside it, and loaded, before anything is measured. Try a new kind of
+content with an address on another site too, after the sheet has shown it. Open an HTML file from a disk: a page of
+Qlik Sense also finds what the file does not have.
 
 _Guard: `test/unit/export-assets.test.js`, "pictures in messages"; `test/unit/run-export.test.js`, "with pictures in
-its messages"; `test/component/bubble-body.test.jsx`, "are found by an export where they are drawn", which compares the
-addresses with those on the sheet; `test/component/export-document.test.jsx`, "with pictures in its messages". jsdom
-loads no pictures and has no cache, so their answers are made up. After a change, export a message with a picture from
-the page's own server, one from a site that allows copying and one from a site that does not, all three after the page
-has shown them._
+its messages", for a PNG and for HTML; `test/component/bubble-body.test.jsx`, "are found by an export where they are
+drawn", which compares the addresses with those on the sheet; `test/component/export-document.test.jsx`, "with pictures
+in its messages". jsdom loads no pictures and has no cache, so their answers are made up. After a change, export a
+message with a picture from the page's own server, one from a site that allows copying and one from a site that does
+not, all three after the page has shown them._
+
+## 70. Chrome gives back an empty text for a page that is too long, and no error
+
+An HTML export writes its page with `XMLSerializer`. Each picture is in it as a data URL, once for every message that
+shows it, and so is each avatar. An avatar of 140 KB is 187,000 characters. A conversation of 5,000 messages, the default
+for **Maximum messages**, can show it 3,000 times. That is more than the longest string Chrome has, 536,870,888
+characters.
+
+`serializeToString` then answers an empty string. The export saved a stylesheet with no page, and the corner said
+**Saved 5,000 messages as HTML**. It was like that from 1.0.0 to 1.2.2. Putting strings together to one that is too long
+does throw an error, `Invalid string length`, so nothing but the file itself showed the fault.
+
+`filePictures` in `src/export/export-assets.js` now counts what each picture takes up, times the messages that show it,
+and stops at 400 MB. The pictures in messages come first. An avatar that there is no room for is drawn as initials. For a
+conversation whose text alone is too long, `exportHtml` takes an empty page for the error it is.
+
+**Rule:** count what is repeated before writing it out, and look at what came back before saying that it was saved.
+
+_Guard: `test/unit/export-assets.test.js`, "leave the avatars what room there is, each time one is shown";
+`test/unit/run-export.test.js`, "saves no empty file, which is what Chrome writes when it is too long". Both stand in for
+a browser, which needs hundreds of megabytes to get there._

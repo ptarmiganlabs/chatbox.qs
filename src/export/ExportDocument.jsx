@@ -265,8 +265,8 @@ export function footerText(model, part, titled) {
  * @param {number} [props.fit] - How much a slide's content is scaled to fit it, 1 for not at all.
  * @param {number} [props.zoom] - How much a printed page is scaled to fit the paper, 1 for not at all.
  * @param {?Map<string, ?string>} [props.avatars] - Pictures by URL, as they can be drawn.
- * @param {?Map<string, ?{src: string, long: boolean}>} [props.pictures] - The pictures in its messages, from
- *     `inlinePictures`; null where the browser loads them itself.
+ * @param {?Map<string, ?{src: string, long: ?boolean}>} [props.pictures] - The pictures in its messages, from
+ *     `inlinePictures` or `filePictures`; null where the browser loads them itself.
  * @param {?number} [props.kindsMax] - How many kinds to show as chips; null for none.
  * @returns {object} The page.
  */
