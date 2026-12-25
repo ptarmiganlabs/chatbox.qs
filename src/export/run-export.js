@@ -26,11 +26,12 @@ import { saveFile } from './download';
 import ExportDocument, { sheetWidth } from './ExportDocument';
 import {
     avatarUrls,
+    countPictures,
+    filePictures,
     fontFaceCss,
     fontFamilies,
     inlineAvatars,
     inlinePictures,
-    pictureUrls,
     themeFontFaces,
 } from './export-assets';
 import { openExportFrame, settle } from './export-frame';
@@ -96,6 +97,22 @@ function fitMessageTables(page) {
 }
 
 /**
+ * Say how many of its pictures an export does not hold.
+ *
+ * @param {Map<string, ?{linked: boolean}>} pictures - The pictures in its messages.
+ * @returns {string} What to add to the notice; nothing when it holds them all.
+ */
+function withoutPictures(pictures) {
+    const all = [...pictures.values()];
+    const linked = all.filter((picture) => picture?.linked).length;
+    const missing = all.filter((picture) => !picture).length;
+    let text = '';
+    if (linked) text += ` ${counted(linked, 'picture is', 'pictures are')} linked, not included.`;
+    if (missing) text += ` ${counted(missing, 'picture', 'pictures')} could not be included.`;
+    return text && `.${text}`;
+}
+
+/**
  * Export the conversation as an HTML file.
  *
  * @param {object} job - The export.
@@ -104,6 +121,7 @@ function fitMessageTables(page) {
 async function exportHtml(job) {
     const { model, doc, base, props } = job;
     const avatars = await inlineAvatars(avatarUrls(model));
+    const pictures = await filePictures(model, { doc });
     const frame = openExportFrame({
         doc,
         width: sheetWidth(model) + 2 * IMAGE_PADDING.x,
@@ -113,8 +131,10 @@ async function exportHtml(job) {
     });
     try {
         const page = frame.render(
-            createElement(ExportDocument, { ...props, format: 'html', avatars })
+            createElement(ExportDocument, { ...props, format: 'html', avatars, pictures })
         );
+        // A table is as wide as the pictures in it, once they have loaded.
+        if (page.querySelector('.cx-body table img')) await settle(frame.doc);
         fitMessageTables(page);
         const file = htmlFile({
             lang: pageLang(doc),
@@ -125,7 +145,8 @@ async function exportHtml(job) {
     } finally {
         frame.close();
     }
-    return `Saved ${counted(model.messageCount, 'message', 'messages')} as HTML`;
+    const without = withoutPictures(pictures);
+    return `Saved ${counted(model.messageCount, 'message', 'messages')} as HTML${without}`;
 }
 
 /**
@@ -229,7 +250,7 @@ async function exportPng(job) {
         inlineAvatars(avatarUrls(model)),
     ]);
     // Not beside the others: each has a time to be there by, and the browser asks one site for only so many at once.
-    const pictures = await inlinePictures(pictureUrls(model), { doc });
+    const pictures = await inlinePictures([...countPictures(model).keys()], { doc });
     const frame = openExportFrame({
         doc,
         width: size.width,
@@ -301,10 +322,7 @@ async function exportPng(job) {
         }
 
         const saved = `Saved ${counted(model.messageCount, 'message', 'messages')} as`;
-        const missing = [...pictures.values()].filter((picture) => !picture).length;
-        const without = missing
-            ? `. ${counted(missing, 'picture', 'pictures')} could not be included.`
-            : '';
+        const without = withoutPictures(pictures);
         if (images.length === 1) {
             saveFile(images[0], `${base}.png`, doc);
             return `${saved} an image${without}`;

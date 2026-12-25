@@ -184,9 +184,14 @@ describe('ExportDocument', () => {
     });
 
     describe('with pictures in its messages', () => {
-        const chart = message('1', 'T1', '![Sales](/content/sales.png) ![](/content/none.png)', {
-            bodyFormat: 'markdown',
-        });
+        const chart = message(
+            '1',
+            'T1',
+            '![Sales](/content/sales.png "Q4") ![](/content/none.png)',
+            {
+                bodyFormat: 'markdown',
+            }
+        );
         const model = buildExportModel(view([chart]));
         const pictures = new Map([
             ['/content/sales.png', { src: 'data:image/png;base64,AAAA', long: false }],
@@ -204,6 +209,7 @@ describe('ExportDocument', () => {
             const [drawn, ...others] = container.querySelectorAll('.cx-body img');
             expect(others).toEqual([]);
             expect(drawn).toHaveAttribute('src', 'data:image/png;base64,AAAA');
+            expect(drawn).toHaveAttribute('title', 'Q4');
             expect(container.querySelector('[data-no-picture]')).toHaveTextContent(/^Picture$/);
             // Nor does it draw an icon for one that nobody looked for.
             const none = draw(model, { pictures: new Map() }).container;
