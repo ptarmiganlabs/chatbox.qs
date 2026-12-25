@@ -487,6 +487,8 @@
        for fitTables() to fit (GOTCHAS 68). The least widths it gives to cells are those of their text. */
     overflow-wrap: break-word;
     box-sizing: content-box;
+    /* The page that Sense makes its own images from has a size of its own for column headings. */
+    font-size: inherit;
 }
 
 .bodyMarkdown table[data-tight] th,

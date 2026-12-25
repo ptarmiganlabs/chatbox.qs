@@ -1156,6 +1156,10 @@ What cost time:
   it. The random tables used until then had no numbers in their notes, and hid this.
 - **`min-width` on a cell means something else in an export.** Its page counts the space beside the text in every width
   (`box-sizing: border-box`), and the sheet does not. So both stylesheets say `content-box` for the cells of a message.
+- **Sense makes its own images and PDFs from a page with a size for column headings**, 12 pixels in May 2026.
+  Neither the sheet nor the single page has that rule. In such an image, the text of a tight table became smaller
+  but its headings did not, and "Account" was split although it had room at the smaller size. So the object's
+  stylesheet says that a cell has the text size of its table.
 - **Nothing but the row tells that there is room again.** A bubble is as wide as what is in it, so once a table was
   made smaller, neither of them grows with the list.
 - **Look at all the tables of an export before changing one.** Fitted one by one, each table has the whole export
@@ -1187,5 +1191,5 @@ stays on one line" and "has room for the box of a label in its cell in a tight t
 nothing out, so `test/helpers/table-layout.js` works out the widths of columns as a browser does, with letters that
 are all as wide. jsdom also ignores which selector is the more specific, so the test of an export's page lists the
 rules that match instead. After a change, look at a table of five columns with a long text in one of them, once with a
-number in it and once in Japanese, in an object 300 pixels wide and in every lane of an export of three
-conversations._
+number in it and once in Japanese, in an object 300 pixels wide, in every lane of an export of three conversations, and
+in Sense's own **Download as...** of a narrow object._

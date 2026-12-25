@@ -147,6 +147,17 @@ describe('BubbleBody markdown', () => {
             container.querySelector('table').setAttribute('data-tight', 'most');
             expect(cell).toHaveStyle({ padding: '1px 1.6px' });
         });
+
+        it('has headings as large as its other text, also where the page has a size for headings', () => {
+            // As the page has that Qlik Sense makes its own images and PDFs of an object from.
+            applyCss('table th { font-size: 12px }');
+            applyCss(objectCss());
+            const { container } = render(<Message body={WIDE} />);
+            container.querySelector('table').style.fontSize = '9px';
+            for (const cell of container.querySelectorAll('th, td')) {
+                expect(cell).toHaveStyle({ fontSize: '9px' });
+            }
+        });
     });
 
     describe('raw HTML is never parsed', () => {

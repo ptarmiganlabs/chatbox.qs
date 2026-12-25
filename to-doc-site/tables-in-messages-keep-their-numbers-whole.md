@@ -6,8 +6,8 @@ _Requires Chatbox.qs 1.2.2 or later._
 
 With **Behaviour → Message body** set to **Markdown**, a message can hold a table. When a table had too little room,
 its words and numbers were split over several lines. Next to a column with a long text, a row count of 58892 could
-stand there as 58, 89 and 2, one below the other. This happened on the sheet, and in every PDF, PNG and HTML file made
-with **Export conversation…**.
+stand there as 58, 89 and 2, one below the other. This happened on the sheet, in the image or PDF that you get from
+Qlik Sense's own **Download as...**, and in every PDF, PNG and HTML file made with **Export conversation…**.
 
 Words and numbers now stay whole as long as the table can be made to fit its message. A table that is too wide is
 changed a little at a time, and no more than it needs:
