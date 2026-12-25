@@ -7,7 +7,9 @@
  * the element mounts once and re-renders in place.
  */
 import { createElement } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { isSnapshot } from './snapshot';
 import logger from '../util/logger';
 
 /** Roots by element, so a re-render never creates a second root. */
@@ -16,9 +18,12 @@ const roots = new WeakMap();
 /**
  * Mount or update the React tree inside the Qlik-provided element.
  *
+ * A snapshot is drawn before this returns. Elsewhere React draws a moment later, which nebula does not wait for, and
+ * what Sense photographs has to be there when nebula says that the drawing is finished.
+ *
  * @param {HTMLElement} element - The element nebula gave us.
  * @param {Function} Component - The root component to render.
- * @param {object} props - Props for the root component.
+ * @param {object} props - Props for the root component. `layout`, where there is one, tells whether this is a snapshot.
  * @returns {void}
  */
 export function render(element, Component, props) {
@@ -29,7 +34,9 @@ export function render(element, Component, props) {
         roots.set(element, root);
         logger.debug('mounted React root');
     }
-    root.render(createElement(Component, props));
+    const tree = createElement(Component, props);
+    if (isSnapshot(props?.layout)) flushSync(() => root.render(tree));
+    else root.render(tree);
 }
 
 /**

@@ -25,7 +25,19 @@ export const host = { current: null };
 export async function nebulaHooks() {
     const { useEffect, useRef, useState } = await import('react');
     return {
-        useEffect,
+        // As nebula's: not while React is at work, or the object could not have React draw it there and then.
+        useEffect: (effect, deps) =>
+            useEffect(() => {
+                let current = true;
+                let teardown;
+                queueMicrotask(() => {
+                    if (current) teardown = effect();
+                });
+                return () => {
+                    current = false;
+                    teardown?.();
+                };
+            }, deps),
         useRef,
         useState,
         useElement: () => host.current.element,
