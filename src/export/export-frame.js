@@ -48,7 +48,7 @@ function layOutAsImage(frameDoc, win) {
  * @param {number} [options.height] - Its height.
  * @param {string} [options.title] - The frame document's title; the name a PDF is saved under by default.
  * @param {string} [options.css] - More style, after the export's own sheet.
- * @param {boolean} [options.asImage] - Whether images are measured in it, and it is laid out as they are.
+ * @param {boolean} [options.asImage] - Whether it is laid out as an image is, for what is measured in it.
  * @returns {object} The frame: `doc`, `win`, `render(element)` (renders synchronously and answers the page
  *     element), `addCss(text)` and `close()`.
  */

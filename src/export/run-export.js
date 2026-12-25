@@ -18,6 +18,7 @@
 import { createElement } from 'react';
 import { localWallClock } from '../chat/grouping';
 import { readKindChipSettings } from '../chat/kind-chips';
+import { fitTables } from '../ui/fit-tables';
 import { counted } from '../util/format';
 import { escapeHtml } from '../util/escape-html';
 import logger from '../util/logger';
@@ -81,6 +82,18 @@ function pageLang(doc) {
 }
 
 /**
+ * Fit the tables on a page to the messages they are in.
+ *
+ * The page has to be laid out as it will be read, with its fonts: a table is measured for it.
+ *
+ * @param {Element} page - The page, drawn.
+ * @returns {void}
+ */
+function fitMessageTables(page) {
+    fitTables(page.querySelectorAll('.cx-body table'));
+}
+
+/**
  * Export the conversation as an HTML file.
  *
  * @param {object} job - The export.
@@ -93,11 +106,14 @@ async function exportHtml(job) {
         doc,
         width: sheetWidth(model) + 2 * IMAGE_PADDING.x,
         title: base,
+        // The file has a doctype and no zoom, as an image has, and tables are measured for it here.
+        asImage: true,
     });
     try {
         const page = frame.render(
             createElement(ExportDocument, { ...props, format: 'html', avatars })
         );
+        fitMessageTables(page);
         const file = htmlFile({
             lang: pageLang(doc),
             title: model.heading,
@@ -137,6 +153,7 @@ async function exportPdf(job) {
         throw new Error('nothing was drawn to print');
     }
     await settle(frame.doc);
+    fitMessageTables(page);
     printFrame?.close();
     printFrame = frame;
     let timer = null;
@@ -228,6 +245,7 @@ async function exportPng(job) {
         const titled = props.title !== false;
         const whole = frame.render(createElement(ExportDocument, pageProps));
         await settle(frame.doc);
+        fitMessageTables(whole);
         const heights = measure(whole, titled);
         const pads = IMAGE_PADDING.top + IMAGE_PADDING.bottom;
         const fixed = pads + heights.head + heights.footer;
@@ -258,6 +276,7 @@ async function exportPng(job) {
                 part: { index, count: parts.length, from, to },
             };
             let page = frame.render(createElement(ExportDocument, partProps));
+            fitMessageTables(page);
             let height = size.height;
             if (shape === 'slides') {
                 // A slide that took one more row shrinks a little to hold it, and one with a message taller

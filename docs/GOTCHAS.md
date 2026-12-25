@@ -1117,3 +1117,79 @@ image", at 100%, 125% and 200%; `test/component/export-document.test.jsx`, "show
 is on the image". jsdom lays nothing out, so their lines are made up. After a change to the export's styles, export a
 message of 100 lines with a table, a code block and highlights in it as slides, and read across the cuts: no line is
 missing, halved or there twice, and no image starts with the end of a highlight._
+
+## 68. A table is as narrow as a letter per column, or as wide as its longest words
+
+A bubble has `overflow-wrap: anywhere`, so that a long address in it wraps. In a table the rule does more. A browser
+counts the places where a word may be split when it works out how narrow a column can be, so a column could be as
+narrow as one letter. A table without room for all its text then took it from the short columns: next to a long note
+a column of row counts was two digits wide, and 58892 stood there as 58, 89 and 2. The sheet did this from 0.3.0 to
+1.2.1, and exports from 1.0.0.
+
+`overflow-wrap: break-word` does not count those places. Columns are then as wide as their longest word, and a table
+with many of them sticks out of its message. **CSS has nothing in between**: it cannot say "whole words, as long as
+they fit". A box that scrolls is no way out, because an image and a PDF cannot be scrolled, and stepping through
+highlights would stop at one that is out of sight.
+
+So both stylesheets keep the words in a table whole, and `src/ui/fit-tables.js` measures which tables are too wide
+for that. It then does one thing after the other until they fit: less space around the words, long addresses split,
+units below their numbers, smaller text, less room for long texts, words split, and numbers split last. `WAYS` there
+has all of them in order. Try another order on many tables before changing it. These were tried on 660:
+
+- **The smallest text before words are split:** as many split words as now in an object 300 or 420 pixels wide. An
+  HTML file with three conversations had 7% fewer, but more than twice as many tables with the smallest text.
+- **No shorter pieces of words after that:** 92 tables with a split number at 300 pixels, where there are 39 now. Still
+  shorter pieces would leave 16, but most of the tables they help would be two to four times as tall, with words at two
+  letters a line.
+
+What cost time:
+
+- **With whole words as the only rule, a long text gets one word on each line.** In a table that only just fits, every
+  column is as narrow as its longest word. A long text therefore asks for room for a few words, until the table's text
+  has shrunk to 80%. A long heading does not, because the whole table would be smaller for it.
+- **Japanese has no longest word.** In Chinese, Japanese and Korean a line can end after any character, so whole words
+  still made such a column one character wide. Its least width comes from the number of characters, and a little on
+  top: some fonts have characters wider than an em, and a word of two broke in a column of exactly two ems.
+- **A number can stand beside a long word.** Cells with a number in them were first left alone when words were split.
+  "Umsatzsteuervoranmeldung 2026" then kept its full width, and it was the numbers in other columns that were split,
+  in 12 of 41 tables with five columns. Now the word is split, in a column that stays as wide as the longest number in
+  it. The random tables used until then had no numbers in their notes, and hid this.
+- **`min-width` on a cell means something else in an export.** Its page counts the space beside the text in every width
+  (`box-sizing: border-box`), and the sheet does not. So both stylesheets say `content-box` for the cells of a message.
+- **Sense makes its own images and PDFs from a page with a size for column headings**, 12 pixels in May 2026.
+  Neither the sheet nor the single page has that rule. In such an image, the text of a tight table became smaller
+  but its headings did not, and "Account" was split although it had room at the smaller size. So the object's
+  stylesheet says that a cell has the text size of its table.
+- **Nothing but the row tells that there is room again.** A bubble is as wide as what is in it, so once a table was
+  made smaller, neither of them grows with the list.
+- **Look at all the tables of an export before changing one.** Fitted one by one, each table has the whole export
+  laid out again. 3,000 tables took 6 seconds that way, and 0.6 together.
+- **An export's tables have to be measured as they will be read**: with its fonts loaded, and in a frame laid out like
+  the file. Without a doctype, tables start over from a larger text size (entry 65).
+- **A category's label is not in the text of a cell, but it is in its width.** It is generated content, and the
+  `nowrap` that keeps a number on one line reached it as well. The column was then as wide as the number and its
+  whole label, and the note beside it got one word on each line. In a table a label starts with a space and may wrap,
+  so it goes below its value.
+- **The box of a label can reach out of its cell.** It is drawn again on every line (`box-decoration-break: clone`),
+  but when Chrome breaks a line it does not count the closing side of the box, and Safari's engine counts neither. In
+  a tight table the box would then cover the first letter of the next cell. So it is narrower there, and a cell with
+  a highlight in it keeps room for both sides.
+- **The first lane of an export is 24 pixels wider than the others**, which have a gap on their left. A table that is
+  whole there can be split in the next lane, so look at them all.
+- **The page of an export is a table too**, and the rules for its cells reached the tables in messages. Every column
+  after the first had 18 pixels too much on its left, and column headings were not bold. Rules for the page's own
+  cells name the row they are in: `.cx-row > td`, never `.cx-board td`.
+
+**Rule:** never let a column shrink below its longest word without measuring that the table needs it. A word cut in
+two can still be read, but a number cut in two reads as two numbers.
+
+_Guard: `test/unit/fit-tables.test.js`; `test/component/bubble-body.test.jsx`, "a table";
+`test/unit/run-export.test.js`, one test for each kind of file; `test/component/export-document.test.jsx`, "gives a
+table in a message the look it has in the object, not that of the page around it";
+`test/component/markdown-highlights.test.jsx`, "lets a label in a table of the object go below its value, which
+stays on one line" and "has room for the box of a label in its cell in a tight table of the object". jsdom lays
+nothing out, so `test/helpers/table-layout.js` works out the widths of columns as a browser does, with letters that
+are all as wide. jsdom also ignores which selector is the more specific, so the test of an export's page lists the
+rules that match instead. After a change, look at a table of five columns with a long text in one of them, once with a
+number in it and once in Japanese, in an object 300 pixels wide, in every lane of an export of three conversations, and
+in Sense's own **Download as...** of a narrow object._

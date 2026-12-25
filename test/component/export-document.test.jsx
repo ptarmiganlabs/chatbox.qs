@@ -131,6 +131,43 @@ describe('ExportDocument', () => {
         expect(container.querySelector('.cx-body')).toHaveTextContent('Measured on 12 December.');
     });
 
+    it('gives a table in a message the look it has in the object, not that of the page around it', () => {
+        // The page is a table itself: a column for each conversation, which stand 24 pixels apart.
+        applyCss(EXPORT_CSS);
+        const body = '| Region | Rows |\n|---|---:|\n| North | 58,892 |';
+        const markdown = { bodyFormat: 'markdown' };
+        const messages = [message('1', 'T1', body, markdown), message('2', 'T2', body, markdown)];
+        const board = buildBoard(messages, { max: 3, scroll: 'linked' });
+        const { container } = draw(
+            buildExportModel(view(board.messages, { board, settings: { showAvatars: false } }))
+        );
+        const [, rows] = container.querySelectorAll('.cx-body th');
+        expect(rows).toHaveStyle({ padding: '2px 6px', fontWeight: '700', textAlign: 'right' });
+        const [, number] = container.querySelectorAll('.cx-body td');
+        expect(number).toHaveStyle({
+            padding: '2px 6px',
+            verticalAlign: 'middle',
+            overflowWrap: 'break-word',
+        });
+        const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+        // A least width is the room for the text there too, though not for anything else on the page.
+        const cells = rules.find((rule) => rule.selectorText === '.cx-body th, .cx-body td');
+        expect(cells.style.getPropertyValue('box-sizing')).toBe('content-box');
+        // Only rules for messages may match here, whichever wins: jsdom goes by their order alone.
+        const reaching = rules
+            .flatMap((rule) => rule.selectorText?.split(/,\s*/) ?? [])
+            .filter((selector) => !selector.includes('::') && number.matches(selector));
+        expect(reaching).toEqual(['.cx-page *', '.cx-body td']);
+        const [first, second] = container.querySelectorAll('.cx-row > td');
+        expect(first).toHaveStyle({ padding: '0px', verticalAlign: 'top' });
+        expect(second).toHaveStyle({ padding: '0px 0px 0px 24px', verticalAlign: 'top' });
+        // Smaller text takes the space around it along: 0.2em of the 14 pixels of the page.
+        container.querySelector('.cx-body table').setAttribute('data-tight', '');
+        expect(container.querySelector('.cx-body td')).toHaveStyle({ padding: '1px 2.8px' });
+        container.querySelector('.cx-body table').setAttribute('data-tight', 'most');
+        expect(container.querySelector('.cx-body td')).toHaveStyle({ padding: '1px 1.4px' });
+    });
+
     it('shows a picture where it can be drawn, and initials where it cannot', () => {
         const model = buildExportModel(view());
         const pictured = draw(model, {

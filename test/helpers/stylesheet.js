@@ -32,3 +32,22 @@ export function objectCss() {
     const css = readFileSync(resolve(process.cwd(), 'src/ui/chat.module.css'), 'utf8');
     return css.replace(/\.([A-Za-z][\w-]*)/g, (_, name) => `.${styles[name]}`);
 }
+
+/**
+ * Read what the stylesheets give an element's generated content, which jsdom does not work out.
+ *
+ * @param {Element} element - The element.
+ * @returns {{[property: string]: string}} What reaches its `::after`, where a later rule wins.
+ */
+export function afterOf(element) {
+    const reached = {};
+    for (const { selectorText, style } of [...document.styleSheets].flatMap((s) => [
+        ...s.cssRules,
+    ])) {
+        const reaches = (selectorText ?? '')
+            .split(/,\s*/)
+            .some((s) => s.endsWith('::after') && element.matches(s.slice(0, -'::after'.length)));
+        if (reaches) for (const name of style) reached[name] = style.getPropertyValue(name);
+    }
+    return reached;
+}

@@ -4,6 +4,9 @@ import BubbleBody from '../../src/ui/BubbleBody';
 import { categoryStyles } from '../../src/highlight/category-styles';
 import { createConversationHighlighter } from '../../src/highlight/conversation-highlights';
 import { createDescriber } from '../../src/highlight/marks';
+import { EXPORT_CSS } from '../../src/export/export-styles';
+import styles from '../../src/ui/chat.module.css';
+import { afterOf, applyCss, objectCss } from '../helpers/stylesheet';
 
 const OPTIONS = { caseSensitive: false, wholeValues: true, flexibleWhitespace: true };
 
@@ -31,6 +34,30 @@ function renderBody(body, rows, extra = {}) {
     );
 }
 
+// What a body can be drawn on, with the class of its page and its stylesheet.
+const PAGES = [
+    ['the object', styles.root, objectCss()],
+    ['an export', 'cx-page', EXPORT_CSS],
+];
+
+/** Render a markdown body on such a page, with a label at every place that has the value. */
+function renderLabelled(page, css, body, value) {
+    applyCss(css);
+    return render(
+        <div className={page} data-labels="true">
+            <div className="cx-body">
+                <BubbleBody
+                    body={body}
+                    format="markdown"
+                    highlights={highlightsOf(body, [{ value, category: 'count' }])}
+                    drawn={2}
+                    describe={() => ({ label: 'Number of rows' })}
+                />
+            </div>
+        </div>
+    );
+}
+
 describe('BubbleBody markdown with highlights', () => {
     it('marks a value across bold as one highlight in two pieces, labelled once', () => {
         const styles = categoryStyles({
@@ -52,6 +79,47 @@ describe('BubbleBody markdown with highlights', () => {
         expect(marks.map((m) => m.getAttribute('data-label'))).toEqual([null, 'city']);
         // The formatting stays: the first piece is still bold.
         expect(container.querySelector('strong mark')).toBe(marks[0]);
+    });
+
+    it.each(PAGES)(
+        'lets a label in a table of %s go below its value, which stays on one line',
+        (_, page, css) => {
+            const body = 'It read 58,892 rows\n\n| Rows |\n|---|\n| 58,892 |';
+            const { container } = renderLabelled(page, css, body, '58,892');
+            const [inText, inTable] = [...container.querySelectorAll('mark')].map(afterOf);
+            expect(container.querySelector('td')).toHaveStyle({ whiteSpace: 'nowrap' });
+            expect(inTable).toMatchObject({ 'white-space': 'normal', 'margin-left': '2px' });
+            // The space is where the line can end.
+            expect(inTable.content).toMatch(/^(["']) \1 attr\(data-label\)$/);
+            expect(inText).toMatchObject({ 'margin-left': '5px' });
+            expect(inText).not.toHaveProperty('white-space');
+        }
+    );
+
+    it.each(PAGES)(
+        'has room for the box of a label in its cell in a tight table of %s',
+        (_, page, css) => {
+            const body = '| Rows | Users |\n|---|---|\n| 58,892 | 14 |';
+            const { container } = renderLabelled(page, css, body, '58,892');
+            const [mark, table] = ['mark', 'table'].map((name) => container.querySelector(name));
+            const [marked, other] = container.querySelectorAll('td');
+            expect(mark).toHaveStyle({ paddingLeft: '3px', paddingRight: '3px' });
+            expect(marked).toHaveStyle({ padding: '2px 6px' });
+            table.setAttribute('data-tight', 'most');
+            expect(mark).toHaveStyle({ paddingLeft: '1px', paddingRight: '1px' });
+            // The box takes 2 pixels on each side, and half of the cell's own line is there too.
+            expect(marked).toHaveStyle({ padding: '1px 3px' });
+            expect(other).not.toHaveStyle({ padding: '1px 3px' });
+        }
+    );
+
+    it('leaves no gap in a tight table where a highlight goes on in bold', () => {
+        const body = '| Carrier |\n|---|\n| **Nordic** Freight |';
+        const { container } = renderLabelled(styles.root, objectCss(), body, 'Nordic Freight');
+        container.querySelector('table').setAttribute('data-tight', '');
+        const [bold, rest] = container.querySelectorAll('mark');
+        expect(bold).toHaveStyle({ paddingLeft: '1px', paddingRight: '0px' });
+        expect(rest).toHaveStyle({ paddingLeft: '0px', paddingRight: '1px' });
     });
 
     it('never marks a value across two paragraphs or list items', () => {

@@ -92,8 +92,9 @@ body { margin: 0; }
 }
 
 .cx-board { border-collapse: separate; border-spacing: 0; table-layout: fixed; margin: 0 auto; }
-.cx-board td, .cx-board th { padding: 0; vertical-align: top; text-align: start; font-weight: inherit; }
-.cx-board td + td, .cx-board th + th { padding-left: 24px; }
+/* The cells of the page itself. A message can hold a table too, and these must not reach into it. */
+.cx-heads > th, .cx-row > td { padding: 0; vertical-align: top; text-align: start; font-weight: inherit; }
+.cx-heads > th + th, .cx-row > td + td { padding-left: 24px; }
 .cx-heads th { padding-bottom: 10px; }
 .cx-head {
     display: flex;
@@ -232,7 +233,10 @@ body { margin: 0; }
 }
 .cx-body pre code { padding: 0; background: none; }
 .cx-body table { border-collapse: collapse; margin: 0 0 0.45em; }
-.cx-body th, .cx-body td { border: 1px solid var(--cqs-border, #d9d9d9); padding: 2px 6px; }
+/* Whole words, as in the object: the bubble's own rule would let a column shrink to a letter. */
+.cx-body th, .cx-body td { border: 1px solid var(--cqs-border, #d9d9d9); padding: 2px 6px; overflow-wrap: break-word; box-sizing: content-box; }
+.cx-body table[data-tight] th, .cx-body table[data-tight] td { padding: 1px 0.2em; }
+.cx-body table[data-tight='most'] th, .cx-body table[data-tight='most'] td { padding: 1px 0.1em; }
 .cx-body img { max-width: 100%; }
 .cx-empty { font-style: italic; color: var(--cqs-muted, #6c6c6c); }
 
@@ -266,6 +270,17 @@ body { margin: 0; }
     font-size: 0.75em;
     font-weight: 600;
 }
+/* In a table a label may go below its value, as in the object. */
+.cx-page[data-labels='true'] .cx-body th mark[data-label]::after,
+.cx-page[data-labels='true'] .cx-body td mark[data-label]::after {
+    content: ' ' attr(data-label);
+    margin-left: 2px;
+    white-space: normal;
+}
+/* As in the object: the sides of a label's box could reach out of its cell, over the text of the next one. */
+.cx-page[data-labels='true'] .cx-body table[data-tight] mark { padding: 0 1px; }
+.cx-page[data-labels='true'] .cx-body table[data-tight] th:has(mark),
+.cx-page[data-labels='true'] .cx-body table[data-tight] td:has(mark) { padding: 1px 3px; }
 
 .cx-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 1px 0 5px; }
 .cx-kind {
