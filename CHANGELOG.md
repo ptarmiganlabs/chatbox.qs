@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.2.3](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.2...chatbox-qs-v1.2.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* a number beside an icon in a table stays in its cell ([a6e6991](https://github.com/ptarmiganlabs/chatbox.qs/commit/a6e69912d9c45f3934a38cca65f2e915f54fa40b))
+* HTML exports have the pictures in messages ([c64f5e7](https://github.com/ptarmiganlabs/chatbox.qs/commit/c64f5e701a5a8d747577d084d9ded39c7cc832c3))
+* HTML exports of long conversations with large avatars are not empty ([0e7e753](https://github.com/ptarmiganlabs/chatbox.qs/commit/0e7e7533dbaef96bc5684ae7275ee8df465aef03))
+* large pictures fit their message ([7d6a08a](https://github.com/ptarmiganlabs/chatbox.qs/commit/7d6a08a44e0b7a94c67318ed19b1964084d064aa))
+* PNG exports have the pictures in messages ([de78c90](https://github.com/ptarmiganlabs/chatbox.qs/commit/de78c90d15b407650097ba267691db9f8aec2615))
+* tables in messages on the right fit in exports ([987cd74](https://github.com/ptarmiganlabs/chatbox.qs/commit/987cd74f563c49dae968e1f2d99c5e6e46340aab))
+
+
+### Documentation
+
+* file the draft on tables in messages, whose pages are approved ([b995a89](https://github.com/ptarmiganlabs/chatbox.qs/commit/b995a898041f5c8d44de5ca8f4a0d724176a4478))
+* file the draft on very long messages, whose pages are approved ([7789fa7](https://github.com/ptarmiganlabs/chatbox.qs/commit/7789fa7873223f8564b7442b3269367086b3b0b6))
+* HTML exports with pictures are tried in Qlik Sense ([2d1abc0](https://github.com/ptarmiganlabs/chatbox.qs/commit/2d1abc0a9bf9bd1f7dc2f2f1ff5d149b5c9d8dc1))
+* large pictures and tables are tried in Qlik Sense ([3c59116](https://github.com/ptarmiganlabs/chatbox.qs/commit/3c591166adb159c3c4073e83f2acc2de395f08e3))
+* pictures in exports are tried in Qlik Sense, and GOTCHAS 68 says where a word was split ([3a15e0e](https://github.com/ptarmiganlabs/chatbox.qs/commit/3a15e0e1ef1a5a1f055e090cefb9928df366413a))
+
 ## [1.2.2](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.1...chatbox-qs-v1.2.2) (2026-12-25)
 
 
