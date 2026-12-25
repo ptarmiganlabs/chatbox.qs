@@ -1,3 +1,18 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#56, into the site's preview branch. Goran approved the pages on
+the preview on 2026-12-25. The v1.2, v1.1, v1.0 and v0.6 lines.
+Pages, in v1.2: Using Chatbox.qs, a section "Tables in a message" with a picture and a 1.2.2 gate; Copying and
+exporting, under "How it looks", that a table in an export looks as in the object, with a gate for what 1.2.0 and
+1.2.1 did; Reference, where Message body links to the new section. Troubleshooting, in all four lines: "Words and
+numbers in a table are split".
+Worded differently: the page has six steps, not seven. Steps 3 to 5 here are two there, since a reader sees the same
+thing: the text gets smaller.
+Added: the 0.6 line, as the fault is as old as Markdown messages; and in Troubleshooting that an image or PDF export of
+the object can be drawn with the old version.
+Left out: that columns with a long text get narrower, that words are split into shorter pieces, and "What it does not
+change".
+-->
+
 # Tables in messages keep their words and numbers whole
 
 _Requires Chatbox.qs 1.2.2 or later._
