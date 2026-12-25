@@ -20,6 +20,23 @@ function draw(...rows) {
     return table;
 }
 
+/** Give a picture a size, as it has when it has loaded. */
+const load = (picture, naturalWidth, naturalHeight = naturalWidth) =>
+    Object.defineProperties(picture, {
+        naturalWidth: { value: naturalWidth, configurable: true },
+        naturalHeight: { value: naturalHeight, configurable: true },
+    });
+
+/** Put a picture into the first row of a table, before the text of a cell. */
+function addPicture(table, column, width, height) {
+    const picture = document.createElement('img');
+    table.rows[0].cells[column].prepend(picture);
+    return width ? load(picture, width, height) : picture;
+}
+
+/** Read the widths that a picture was given. */
+const widthsOf = ({ style }) => [style.minWidth, style.width];
+
 /** Say what was done to a table to make it fit. */
 const done = (table) => ({
     tight: table.getAttribute('data-tight'),
@@ -282,6 +299,100 @@ describe('fitTables', () => {
         expect(styles(table, 'whiteSpace')).toEqual(['nowrap', '']);
     });
 
+    describe('with pictures', () => {
+        it('leaves them as wide as they are where there is room for that', () => {
+            const table = draw(['', '', '58,892']);
+            const pictures = [addPicture(table, 0, 120), addPicture(table, 1, 200)];
+            fitTables([table]);
+            expect(done(table)).toEqual(NOTHING);
+            expect(pictures.map(widthsOf)).toEqual([
+                ['120px', ''],
+                ['200px', ''],
+            ]);
+        });
+
+        it('makes a large one narrower before anything else, and leaves an icon as it is', () => {
+            const table = draw(['', '', '58,892']);
+            const [icon, photo] = [addPicture(table, 0, 16), addPicture(table, 1, 4000)];
+            fitTables([table]);
+            expect(done(table)).toEqual(NOTHING);
+            // Without a least width, a browser gives the room of both to a long text beside them.
+            expect(widthsOf(icon)).toEqual(['min(16px, 10em)', '']);
+            expect(widthsOf(photo)).toEqual(['min(4000px, 10em)', '']);
+        });
+
+        it('makes them as small as icons before the text gets as small as the time', () => {
+            const fitted = (room) => {
+                page.room = room;
+                const table = draw(['', ...MONTHS]);
+                const picture = addPicture(table, 0, 4000, 3000);
+                fitTables([table]);
+                return [done(table).tight, done(table).size, ...widthsOf(picture)];
+            };
+            const wide = ['min(4000px, 10em)', ''];
+            const narrower = ['min(4000px, 5em)', 'min(4000px, 10em)'];
+            const small = ['min(4000px, 2em)', 'min(4000px, 5em)'];
+            expect([370, 340, 270, 240, 210, 180, 160].map(fitted)).toEqual([
+                [null, '', ...wide],
+                ['', '', ...wide],
+                ['', '', ...narrower],
+                ['', 'max(9px, 0.9em)', ...narrower],
+                ['', 'max(9px, 0.8em)', ...narrower],
+                ['', 'max(9px, 0.8em)', ...small],
+                ['', 'max(9px, 0.7em)', ...small],
+            ]);
+        });
+
+        it('keeps a word beside an icon, and lets it go below a large picture', () => {
+            const table = draw(['Finished', 'Leaf']);
+            addPicture(table, 0, 16);
+            addPicture(table, 1, 4000);
+            fitTables([table]);
+            expect(onOneLine(table)).toEqual(['Finished']);
+        });
+
+        it('goes by the width a tall one has where its height is limited, as on a slide', () => {
+            const table = draw(['', '', '58,892']);
+            const [tall, icon] = [addPicture(table, 0, 300, 1200), addPicture(table, 1, 16)];
+            for (const picture of [tall, icon]) picture.style.maxHeight = '300px';
+            fitTables([table]);
+            // Any wider, and it would be drawn out of proportion.
+            expect([tall, icon].map(widthsOf)).toEqual([
+                ['75px', ''],
+                ['16px', ''],
+            ]);
+        });
+
+        it('takes a height in percent for no limit, as a browser does in a message', () => {
+            // The page around the object can have such a rule for all its pictures.
+            const table = draw(['', '58,892']);
+            const picture = addPicture(table, 0, 300, 1200);
+            picture.style.maxHeight = '100%';
+            fitTables([table]);
+            expect(widthsOf(picture)).toEqual(['300px', '']);
+        });
+
+        it('leaves one that has not loaded to the browser, as it can have any width', () => {
+            page.room = 160;
+            const table = draw(['', ...MONTHS]);
+            const picture = addPicture(table, 0);
+            fitTables([table]);
+            expect(done(table).size).not.toBe('');
+            expect(widthsOf(picture)).toEqual(['', '']);
+        });
+
+        it('gives them back their width once there is room', () => {
+            const table = draw(['', ...MONTHS]);
+            const picture = addPicture(table, 0, 120);
+            page.room = 160;
+            fitTables([table]);
+            expect(widthsOf(picture)).toEqual(['min(120px, 2em)', 'min(120px, 5em)']);
+            page.room = 400;
+            fitTables([table]);
+            expect(widthsOf(picture)).toEqual(['120px', '']);
+        });
+    });
+
     it('fits each table by itself, and all of them in a few layouts of the page', () => {
         page.room = 130;
         const tables = Array.from({ length: 60 }, (_, index) =>
@@ -349,11 +460,29 @@ describe('keepFitted', () => {
         expect(touched).not.toHaveBeenCalled();
     });
 
+    it('fits a table again when a picture in it has loaded, also when the table is as wide as before', () => {
+        watchSizes();
+        const table = draw(['', ...NOTE]);
+        const picture = addPicture(table, 0);
+        fitTables([table]);
+        const before = table.offsetWidth;
+        keepFitted(table);
+        load(picture, 16);
+        expect(table.offsetWidth).toBe(before);
+        // The event stays at the picture: it does not bubble.
+        picture.dispatchEvent(new Event('load'));
+        expect(widthsOf(picture)).toEqual(['16px', '']);
+    });
+
     it('stops when the message goes', () => {
         const watching = watchSizes();
-        const stop = keepFitted(draw(MONTHS));
+        const table = draw(['', ...MONTHS]);
+        const picture = addPicture(table, 0);
+        const stop = keepFitted(table);
         expect(watching.size).toBe(1);
         stop();
         expect(watching.size).toBe(0);
+        load(picture, 16).dispatchEvent(new Event('load'));
+        expect(widthsOf(picture)).toEqual(['', '']);
     });
 });

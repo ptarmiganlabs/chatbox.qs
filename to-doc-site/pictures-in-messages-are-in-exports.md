@@ -70,7 +70,8 @@ and other storage that is set up like it, even when copying was allowed. Those a
 ## What it does not change
 
 - **PDF files** already had the pictures in messages.
-- **The sheet**, and Qlik Sense's own **Download as...**, are as they were.
+- **The sheet**, and Qlik Sense's own **Download as...**, already had the pictures. That large ones fit their message there
+  is new in the same version: see _Large pictures fit their message_.
 - **Plain text messages.** With **Message body** set to **Plain text**, a picture is shown as it was typed.
 - **An animated picture** does not move in a PNG. It shows its first frame. In an HTML file it moves, unless it was large
   enough to be made smaller.

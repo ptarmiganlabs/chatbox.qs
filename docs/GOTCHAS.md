@@ -1266,3 +1266,41 @@ conversation whose text alone is too long, `exportHtml` takes an empty page for 
 _Guard: `test/unit/export-assets.test.js`, "leave the avatars what room there is, each time one is shown";
 `test/unit/run-export.test.js`, "saves no empty file, which is what Chrome writes when it is too long". Both stand in for
 a browser, which needs hundreds of megabytes to get there._
+
+## 71. A picture that may be no wider than its message shrinks to nothing in a table
+
+On the sheet, a picture in a Markdown message always had its own width. A photo of 4000 pixels stuck out of its message
+by 3300, covered the conversations beside it, and the list scrolled sideways. A table with that photo in it was as wide
+as the photo. `fitTables()` then made its text as small as it gets and split all its numbers, and it was still too wide.
+
+`max-width: 100%` is right for a picture between the lines of a text. **In a table it does more.** A column gets its
+width from what is in it, so a browser takes a limit in percent to mean that the picture can be as narrow as you like,
+and gives the room to the long text beside it. Exports have had that rule since 1.0.0. An icon of 16 pixels was 5 wide in
+an export of one conversation, and could not be seen in one of three.
+
+So `fitTables()` gives the pictures in a table a least width too. At first it is all of their own, so a table that fits
+looks as it did. In a table that is too wide they get narrower before the text gets smaller, and then once more before
+the text gets as small as the time. A photo can end up as small as an icon, and an icon hardly changes. These numbers
+come from 300 random tables with pictures, at three widths. Try another order on many tables before changing it.
+
+What cost time:
+
+- **A picture has no width until it has loaded, and it can load before anyone watches the table.** React runs a layout
+  effect in the step that draws, and other effects a little later. A picture that the browser has kept can load in
+  between, and the table is never fitted to it. In Safari's engine that showed in 55 of 900 tables. So `FittedTable` fits a
+  table and starts to watch it in the same step.
+- **A table does not tell that a picture in it has loaded.** Beside a long text it is as wide as its message either way.
+  So `keepFitted` listens for `load`. The event does not bubble, but it can be caught on its way down.
+- **A least width and a limited height put a picture out of proportion.** On a slide, a picture is at most two thirds of
+  the slide's height. A tall one with its own width as the least kept that width and lost only height. `widthOf` works out
+  how wide it is at the height it gets.
+- **A word that has to stay on its line sticks out of a cell with a large picture**, which takes up the whole line. A
+  word stays beside an icon, and may go below anything larger.
+
+**Rule:** a limit in percent takes away the least width of what it limits. Look at it in a table, beside a long text.
+
+_Guard: `test/unit/fit-tables.test.js`, "with pictures", and the test of `keepFitted` with a picture that has loaded;
+`test/component/bubble-body.test.jsx`, "are as wide as their message at the most" and "is fitted to a picture that loads
+at once, as one does that the browser has kept". jsdom loads no pictures and lays nothing out, so their sizes are made
+up, and `test/helpers/table-layout.js` treats them as a browser does. After a change, look at a table with an icon, a
+photo and a long text, in an object 300 pixels wide and in an export of three conversations, in Safari as well._
