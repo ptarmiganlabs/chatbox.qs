@@ -183,6 +183,57 @@ describe('ExportDocument', () => {
         expect(refused.querySelector('.cx-initials')).toHaveTextContent('AL');
     });
 
+    describe('with pictures in its messages', () => {
+        const chart = message('1', 'T1', '![Sales](/content/sales.png) ![](/content/none.png)', {
+            bodyFormat: 'markdown',
+        });
+        const model = buildExportModel(view([chart]));
+        const pictures = new Map([
+            ['/content/sales.png', { src: 'data:image/png;base64,AAAA', long: false }],
+            ['/content/none.png', null],
+        ]);
+
+        it('leaves them to the browser, unless it has to carry them', () => {
+            const { container } = draw(model);
+            const drawn = [...container.querySelectorAll('.cx-body img')];
+            expect(drawn.map((each) => each.getAttribute('src'))).toEqual([...pictures.keys()]);
+        });
+
+        it('draws those it carries, and describes the ones it has to do without', () => {
+            const { container } = draw(model, { pictures });
+            const [drawn, ...others] = container.querySelectorAll('.cx-body img');
+            expect(others).toEqual([]);
+            expect(drawn).toHaveAttribute('src', 'data:image/png;base64,AAAA');
+            expect(container.querySelector('[data-no-picture]')).toHaveTextContent(/^Picture$/);
+            // Nor does it draw an icon for one that nobody looked for.
+            const none = draw(model, { pictures: new Map() }).container;
+            expect(none.querySelector('.cx-body img')).toBeNull();
+            expect(none.querySelector('.cx-body')).toHaveTextContent('Picture: Sales Picture');
+        });
+
+        it('keeps them low enough for a slide, except one that would be too narrow to read', () => {
+            const sized = (shape, long = false) => {
+                const carried = new Map([['/content/sales.png', { src: 'data:,', long }]]);
+                const size = { width: 960, height: shape === 'slides' ? 540 : null };
+                const props = { format: 'png', pictures: carried, shape, size };
+                const { container } = draw(model, props);
+                const page = container.querySelector('.cx-page');
+                return [
+                    page.style.getPropertyValue('--cx-picture-height'),
+                    page.querySelector('.cx-body img').hasAttribute('data-long'),
+                ];
+            };
+            expect(sized('slides')).toEqual(['360px', false]);
+            expect(sized('slides', true)).toEqual(['360px', true]);
+            expect(sized('tall')).toEqual(['', false]);
+            const heights = [...EXPORT_CSS.matchAll(/(\S*) \{[^}]*max-height: ([^;]+);/g)];
+            expect(heights.map(([, element, height]) => [element, height])).toEqual([
+                ['img', 'var(--cx-picture-height, none)'],
+                ['img[data-long]', 'none'],
+            ]);
+        });
+    });
+
     it('says whether the page has avatars, which the gutter of a right-hand message clears', () => {
         const withFaces = draw(buildExportModel(view())).container.querySelector('.cx-page');
         expect(withFaces.getAttribute('data-avatars')).toBe('true');

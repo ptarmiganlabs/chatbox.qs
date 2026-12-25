@@ -22,6 +22,7 @@
  *
  * It builds no React: marks are hast `mark` elements carrying their description in `data.cqsMark`.
  */
+import { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
@@ -221,6 +222,31 @@ export function projectByParsing(body) {
  */
 export function projectMarkdown(body) {
     return isPlainText(body) ? body : projectByParsing(body);
+}
+
+/**
+ * List the pictures a markdown body shows, by the addresses react-markdown gives them.
+ *
+ * @param {string} body - The markdown.
+ * @returns {Array<string>} Each picture's address, in the order of the text; none for one whose address
+ *     react-markdown leaves out.
+ */
+export function pictureAddresses(body) {
+    const addresses = [];
+    // Every way to write a picture has this in it.
+    if (!body.includes('![')) return addresses;
+    /**
+     * Visit a node and its children.
+     *
+     * @param {object} node - A hast node.
+     * @returns {void}
+     */
+    const visit = (node) => {
+        if (node.tagName === 'img') addresses.push(defaultUrlTransform(node.properties.src));
+        node.children?.forEach(visit);
+    };
+    visit(processor.runSync(processor.parse(body)));
+    return addresses.filter(Boolean);
 }
 
 /**

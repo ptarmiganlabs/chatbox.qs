@@ -237,7 +237,17 @@ body { margin: 0; }
 .cx-body th, .cx-body td { border: 1px solid var(--cqs-border, #d9d9d9); padding: 2px 6px; overflow-wrap: break-word; box-sizing: content-box; }
 .cx-body table[data-tight] th, .cx-body table[data-tight] td { padding: 1px 0.2em; }
 .cx-body table[data-tight='most'] th, .cx-body table[data-tight='most'] td { padding: 1px 0.1em; }
-.cx-body img { max-width: 100%; }
+.cx-body img { max-width: 100%; max-height: var(--cx-picture-height, none); }
+/* Made to fit, this one would be too narrow to read. It is cut instead, and continues on the next slide. */
+.cx-body img[data-long] { max-height: none; }
+/* What stands where a picture could not be had. */
+.cx-body [data-no-picture] {
+    display: inline-block;
+    padding: 1px 8px;
+    border: 1px dashed var(--cqs-border, #d9d9d9);
+    border-radius: 6px;
+    color: var(--cqs-muted, #6c6c6c);
+}
 .cx-empty { font-style: italic; color: var(--cqs-muted, #6c6c6c); }
 
 .cx-body mark {

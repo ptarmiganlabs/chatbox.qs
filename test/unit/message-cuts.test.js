@@ -198,6 +198,13 @@ describe('measuring the messages of a row', () => {
         expect(at(cell.gaps)).toEqual([60, [300, 306]]);
     });
 
+    it('never cuts through the frame of what stands for a picture that is missing', () => {
+        const stands = `<span data-no-picture data-box="157 183" data-lines="162 178">P</span>`;
+        const body = `<p data-lines="${text(2, 117)},${text(2, 183)}">Text ${stands}</p>`;
+        const [cell] = cellsOf(row(body));
+        expect(at(cell.gaps)).toEqual([57, 83]);
+    });
+
     it('keeps the edge of a code block with the line next to it', () => {
         const [cell] = cellsOf(
             row(`<p data-lines="${text(2, 120)}">Text</p>
