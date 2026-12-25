@@ -149,9 +149,12 @@ describe('ExportDocument', () => {
             verticalAlign: 'middle',
             overflowWrap: 'break-word',
         });
+        const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+        // A least width is the room for the text there too, though not for anything else on the page.
+        const cells = rules.find((rule) => rule.selectorText === '.cx-body th, .cx-body td');
+        expect(cells.style.getPropertyValue('box-sizing')).toBe('content-box');
         // Only rules for messages may match here, whichever wins: jsdom goes by their order alone.
-        const reaching = [...document.styleSheets]
-            .flatMap((sheet) => [...sheet.cssRules])
+        const reaching = rules
             .flatMap((rule) => rule.selectorText?.split(/,\s*/) ?? [])
             .filter((selector) => !selector.includes('::') && number.matches(selector));
         expect(reaching).toEqual(['.cx-page *', '.cx-body td']);

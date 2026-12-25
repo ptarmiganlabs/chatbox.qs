@@ -1133,11 +1133,29 @@ highlights would stop at one that is out of sight.
 
 So both stylesheets keep the words in a table whole, and `src/ui/fit-tables.js` measures which tables are too wide
 for that. It then does one thing after the other until they fit: less space around the words, long addresses split,
-smaller text, words split, and numbers split last. `WAYS` there has all of them in order. Try another order on many
-tables before changing it. With the smallest text before the splitting of words, an object 300 or 420 pixels wide had
-as many split words as before. An HTML file with three conversations had 6% fewer, but twice as many tables with the
-smallest text. What cost time:
+units below their numbers, smaller text, less room for long texts, words split, and numbers split last. `WAYS` there
+has all of them in order. Try another order on many tables before changing it. These were tried on 660:
 
+- **The smallest text before words are split:** as many split words as now in an object 300 or 420 pixels wide. An
+  HTML file with three conversations had 7% fewer, but more than twice as many tables with the smallest text.
+- **No shorter pieces of words after that:** 92 tables with a split number at 300 pixels, where there are 39 now. Still
+  shorter pieces would leave 16, but most of the tables they help would be two to four times as tall, with words at two
+  letters a line.
+
+What cost time:
+
+- **With whole words as the only rule, a long text gets one word on each line.** In a table that only just fits, every
+  column is as narrow as its longest word. A long text therefore asks for room for a few words, until the table's text
+  has shrunk to 80%. A long heading does not, because the whole table would be smaller for it.
+- **Japanese has no longest word.** In Chinese, Japanese and Korean a line can end after any character, so whole words
+  still made such a column one character wide. Its least width comes from the number of characters, and a little on
+  top: some fonts have characters wider than an em, and a word of two broke in a column of exactly two ems.
+- **A number can stand beside a long word.** Cells with a number in them were first left alone when words were split.
+  "Umsatzsteuervoranmeldung 2026" then kept its full width, and it was the numbers in other columns that were split,
+  in 12 of 41 tables with five columns. Now the word is split, in a column that stays as wide as the longest number in
+  it. The random tables used until then had no numbers in their notes, and hid this.
+- **`min-width` on a cell means something else in an export.** Its page counts the space beside the text in every width
+  (`box-sizing: border-box`), and the sheet does not. So both stylesheets say `content-box` for the cells of a message.
 - **Nothing but the row tells that there is room again.** A bubble is as wide as what is in it, so once a table was
   made smaller, neither of them grows with the list.
 - **Look at all the tables of an export before changing one.** Fitted one by one, each table has the whole export
@@ -1168,5 +1186,6 @@ table in a message the look it has in the object, not that of the page around it
 stays on one line" and "has room for the box of a label in its cell in a tight table of the object". jsdom lays
 nothing out, so `test/helpers/table-layout.js` works out the widths of columns as a browser does, with letters that
 are all as wide. jsdom also ignores which selector is the more specific, so the test of an export's page lists the
-rules that match instead. After a change, look at a table of five columns with a long text in one of them, in an
-object 300 pixels wide and in every lane of an export of three conversations._
+rules that match instead. After a change, look at a table of five columns with a long text in one of them, once with a
+number in it and once in Japanese, in an object 300 pixels wide and in every lane of an export of three
+conversations._

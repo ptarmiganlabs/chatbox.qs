@@ -3,11 +3,13 @@
  *
  * It follows what a browser does. A column is as wide as the longest piece of text in it that may not be
  * broken, at the least, and as its longest text in one line, at the most. A table takes the room there is,
- * and sticks out where its columns need more. Text is half as wide as it is tall, and 14 pixels tall.
+ * and sticks out where its columns need more. Text is half as wide as it is tall, and 14 pixels tall. Japanese
+ * is as wide as it is tall, and may be broken after each character.
  */
 import { vi } from 'vitest';
 
 const TEXT = 14;
+const JAPANESE = /[\u3000-\u9fff]/g;
 
 /**
  * Read the size of a table's text.
@@ -19,6 +21,14 @@ function sizeOf(table) {
     const [, least, size] = /^max\((\d+)px, ([\d.]+)em\)$/.exec(table.style.fontSize) ?? [];
     return size ? Math.max(Number(least), size * TEXT) : TEXT;
 }
+
+/**
+ * Measure a piece of text.
+ *
+ * @param {string} text - The text.
+ * @returns {number} Its width in ems.
+ */
+const widthOf = (text) => (text.length + (text.match(JAPANESE)?.length ?? 0)) / 2;
 
 /**
  * Work out how narrow and how wide each column of a table can be.
@@ -33,15 +43,12 @@ function columnsOf(table) {
     const columns = [];
     for (const row of table.rows) {
         [...row.cells].forEach(({ textContent, style }, index) => {
-            const longest = (pieces) => Math.max(...pieces.map((piece) => piece.length));
-            let pieces = textContent.split(/\s+|(?<=-)/);
+            let pieces = textContent.split(/\s+|(?<=[-\u3000-\u9fff])/);
             if (style.whiteSpace === 'nowrap') pieces = [textContent];
             if (style.overflowWrap === 'anywhere') pieces = ['x'];
-            const least = Math.max(
-                (longest(pieces) * size) / 2 + around,
-                (parseFloat(style.minWidth) || 0) * size
-            );
-            const most = Math.max(least, (textContent.length * size) / 2 + around);
+            const longest = Math.max(...pieces.map(widthOf), parseFloat(style.minWidth) || 0);
+            const least = longest * size + around;
+            const most = Math.max(least, widthOf(textContent) * size + around);
             const column = (columns[index] ??= { least: 0, most: 0 });
             column.least = Math.max(column.least, least);
             column.most = Math.max(column.most, most);

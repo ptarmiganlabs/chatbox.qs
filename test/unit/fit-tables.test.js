@@ -29,10 +29,21 @@ const done = (table) => ({
         .map((cell) => cell.textContent),
 });
 
+/** Read one property of the style of every cell. */
+const styles = (table, property) =>
+    [...table.querySelectorAll('td, th')].map((cell) => cell.style[property]);
+
+/** List the cells that are kept on one line. */
+const onOneLine = (table) =>
+    [...table.querySelectorAll('td')]
+        .filter((cell) => cell.style.whiteSpace === 'nowrap')
+        .map((cell) => cell.textContent);
+
 const NOTHING = { tight: null, size: '', split: [] };
 const MONTHS = ['North', '12,450', '13,100', '11,980'];
 const LINK = ['4711', 'https://support.example.com/tickets/4711', 'Ada'];
-const TAX = ['Die Umsatzsteuervoran', '1,250,000', '1,312,500'];
+const TAX = ['Umsatzsteuervoranmeldung', '1,250,000', '١٬٣١٢٬٥٠٠'];
+const NOTE = ['58,892', 'The reload stopped after the carrier table was read'];
 
 let page;
 beforeEach(() => {
@@ -67,28 +78,139 @@ describe('fitTables', () => {
         ]);
     });
 
-    it('splits a long address before it makes the text smaller, and nothing beside it', () => {
-        expect(fitted(LINK, 200)).toEqual({ tight: '', size: '', split: [LINK[1]] });
+    it.each([
+        LINK[1],
+        'ada.lovelace@support.example.com',
+        'C:\\ProgramData\\Qlik\\Sense\\Log',
+        'qsEow_userSyncTaskStatus',
+        '735000000000001234567890',
+    ])('splits %s before it makes the text smaller, and nothing beside it', (address) => {
+        expect(fitted(['4711', address, 'Ada'], 150)).toEqual({
+            tight: '',
+            size: '',
+            split: [address],
+        });
+    });
+
+    it.each([
+        'Umsatzsteuervoranmeldung,',
+        '(Kundenbeziehungsmanagement)',
+        'Körperschaftsteuer-Vorauszahlungen',
+        'l’internationalisation',
+        'Kundenbeziehungsmanagement'.normalize('NFD').replace('u', 'u\u0308'),
+    ])('keeps %s whole, which is a long word and no address', (word) => {
+        expect(fitted(['4711', word, 'Ada'], 180).split).toEqual([]);
+    });
+
+    it('keeps a split address wide enough to read, however small the text gets', () => {
+        const table = draw(LINK);
+        page.room = 106;
+        fitTables([table]);
+        expect(done(table)).toEqual({ tight: '', size: 'max(9px, 0.7em)', split: [LINK[1]] });
+        expect(styles(table, 'minWidth')).toEqual(['', '6em', '']);
+    });
+
+    it('lets a unit go below its number before it makes the text smaller', () => {
+        const table = draw(['412 ms', 'Q3 2026', 'Follow-up', '2026-12-24', '1 250 000 kr']);
+        page.room = 336;
+        fitTables([table]);
+        expect(done(table)).toEqual({ ...NOTHING, tight: '' });
+        expect(onOneLine(table)).toHaveLength(5);
+        page.room = 280;
+        fitTables([table]);
+        expect(done(table)).toEqual({ ...NOTHING, tight: '' });
+        // A new line could cut these in two.
+        expect(onOneLine(table)).toEqual(['2026-12-24', '1 250 000 kr']);
+    });
+
+    it('keeps a unit beside its number where splitting an address makes room for it', () => {
+        const table = draw(['412 ms', LINK[1]]);
+        page.room = 200;
+        fitTables([table]);
+        expect(done(table).split).toEqual([LINK[1]]);
+        expect(onOneLine(table)).toEqual(['412 ms']);
+    });
+
+    it('gives a sentence more room than its longest word needs, until the text is at 80%', () => {
+        const table = draw(NOTE);
+        page.room = 135;
+        fitTables([table]);
+        expect(done(table).size).toBe('max(9px, 0.8em)');
+        expect(styles(table, 'minWidth')).toEqual(['', '8em']);
+        page.room = 100;
+        fitTables([table]);
+        expect(done(table).size).toBe('max(9px, 0.8em)');
+        expect(styles(table, 'minWidth')).toEqual(['', '']);
+    });
+
+    it('gives no such room to a heading, which may take a few lines', () => {
+        const table = draw(NOTE);
+        table.rows[0].cells[1].outerHTML = `<th>${NOTE[1]}</th>`;
+        fitTables([table]);
+        expect(styles(table, 'minWidth')).toEqual(['', '']);
+    });
+
+    it('keeps Japanese and Korean from getting one character on each line', () => {
+        const table = draw(['りんご', 'データベース管理者', '서울', '58,892円']);
+        table.rows[0].cells[0].outerHTML = '<th>りんご</th>';
+        fitTables([table]);
+        // Room for the whole word, or for eight characters of a longer one.
+        expect(styles(table, 'minWidth')).toEqual(['3.2em', '8.2em', '2.2em', '1.2em']);
+        expect(onOneLine(table)).toEqual(['58,892円']);
+        page.room = 190;
+        fitTables([table]);
+        expect(done(table)).toEqual({ tight: '', size: 'max(9px, 0.8em)', split: [] });
+        expect(styles(table, 'minWidth')).toEqual(['3.2em', '5.2em', '2.2em', '1.2em']);
     });
 
     it('takes the last of the space before it splits a word', () => {
-        expect(fitted(TAX, 180)).toEqual({ tight: 'most', size: 'max(9px, 0.7em)', split: [] });
+        expect(fitted(TAX, 212)).toEqual({ tight: 'most', size: 'max(9px, 0.7em)', split: [] });
     });
 
-    it('splits words before numbers, whatever the size', () => {
+    it('splits words before numbers, and into shorter pieces when the text is as small as it gets', () => {
         const [word, ...numbers] = TAX;
-        expect(fitted(TAX, 140)).toEqual({ tight: 'most', size: 'max(9px, 0.7em)', split: [word] });
-        // The text is made as small as it gets before a number is cut in two.
-        expect(fitted(TAX, 115)).toEqual({
-            tight: 'most',
-            size: 'max(9px, 0.55em)',
-            split: [word],
+        const table = draw(TAX);
+        const steps = [150, 115, 104, 80].map((room) => {
+            page.room = room;
+            fitTables([table]);
+            const { size, split } = done(table);
+            return { size, split, least: table.rows[0].cells[0].style.minWidth };
         });
-        expect(fitted(TAX, 80)).toEqual({
-            tight: 'most',
-            size: 'max(9px, 0.55em)',
-            split: [word, ...numbers],
-        });
+        expect(steps).toEqual([
+            { size: 'max(9px, 0.7em)', split: [word], least: '3em' },
+            { size: 'max(9px, 0.55em)', split: [word], least: '3em' },
+            { size: 'max(9px, 0.55em)', split: [word], least: '2em' },
+            { size: 'max(9px, 0.55em)', split: [word, ...numbers], least: '' },
+        ]);
+    });
+
+    it('splits words into shorter pieces before a date goes on in the next line', () => {
+        const table = draw([TAX[0], '2026-12-24']);
+        page.room = 70;
+        fitTables([table]);
+        expect(styles(table, 'minWidth')).toEqual(['2em', '']);
+        expect(onOneLine(table)).toEqual(['2026-12-24']);
+    });
+
+    it('splits the words beside a number, in a column that stays wide enough for the number', () => {
+        const least = (text, room) => {
+            page.room = room;
+            const table = draw([text, '58,892']);
+            fitTables([table]);
+            expect(done(table)).toMatchObject({ size: 'max(9px, 0.55em)', split: [text] });
+            return table.rows[0].cells[0].style.minWidth;
+        };
+        expect(least('Took 4 minutes longer than expected', 50)).toBe('2em');
+        expect(least('Stopped after the update to v2.3beta', 50)).toBe('2em');
+        expect(least('Waiting for the carrier ........', 50)).toBe('2em');
+        expect(least('Umsatzsteuervoranmeldung 2026', 55)).toBe('2.6em');
+        // A date can go on after its hyphens.
+        expect(least('Took longer than on 2026-12-24', 55)).toBe('2.6em');
+        expect(least('Umsatzsteuervoranmeldung (1,204,551 €)', 91)).toBe('6.5em');
+        expect(least('売上は1,204,551円でした。前月より増えています', 84)).toBe('5.85em');
+        // An id or an address loses nothing when it is cut between its digits.
+        expect(least('735000000000001234567890', 50)).toBe('2em');
+        expect(least('https://example.com/99428112', 50)).toBe('2em');
     });
 
     it('leaves a column whole that is narrow already', () => {
@@ -96,30 +218,34 @@ describe('fitTables', () => {
         expect(fitted(cells, 160).split).toEqual([TAX[0]]);
     });
 
-    it('keeps a number that is alone in its cell on one line, and other text not', () => {
+    it('keeps a value on one line, and other text not', () => {
         page.room = 2000;
-        const whole = ['2026-12-24', '1 250 000', '−62,500', '00:12:31', '45MB', '١٬٢٥٠'];
-        const other = [
-            '',
-            '–',
-            'Sales 2026',
+        const values = [
+            '2026-12-24',
+            '1 250 000',
+            '−62,500',
+            '00:12:31',
+            '45MB',
+            '١ ٢٥٠',
             'SEK 480,000',
-            'release-2026',
-            '6cd48900-fe61-4b69-921e',
+            'Follow-up',
         ];
-        const table = draw(whole, other);
+        const other = ['', 'Sales 2026', 'Nordic Freight', '6cd48900-fe61-4b69-921e', 'オレンジ'];
+        const table = draw(values, other);
         fitTables([table]);
-        const kept = [...table.querySelectorAll('td')].filter(
-            (cell) => cell.style.whiteSpace === 'nowrap'
-        );
-        expect(kept.map((cell) => cell.textContent)).toEqual(whole);
+        expect(onOneLine(table)).toEqual(values);
     });
 
-    it('lets a date break after a hyphen when nothing else is left', () => {
-        page.room = 60;
-        const table = draw(['2026-12-24', '2026-12-25']);
+    it('lets a date go on after a hyphen, and a number after a space, before it cuts one in two', () => {
+        const numbers = ['2026-12-24', '1 250 000', '58,892'];
+        const table = draw(numbers);
+        page.room = 118;
         fitTables([table]);
-        expect([...table.rows[0].cells].map((cell) => cell.style.whiteSpace)).toEqual(['', '']);
+        expect(onOneLine(table)).toEqual(numbers);
+        page.room = 70;
+        fitTables([table]);
+        expect(onOneLine(table)).toEqual([]);
+        expect(done(table).split).toEqual([]);
     });
 
     it('counts only the room inside what a table is in, such as a quote', () => {
@@ -131,13 +257,29 @@ describe('fitTables', () => {
     });
 
     it('starts over, so a table has nothing left of it once there is room', () => {
+        const cells = [...TAX, 'Northern', NOTE[1], 'データベース管理者'];
+        const table = draw(cells);
         page.room = 80;
-        const table = draw(TAX);
         fitTables([table]);
-        page.room = 400;
+        page.room = 2000;
         fitTables([table]);
+        const fresh = draw(cells);
+        fitTables([fresh]);
         expect(done(table)).toEqual(NOTHING);
-        expect([...table.rows[0].cells].map((cell) => cell.style.minWidth)).toEqual(['', '', '']);
+        for (const property of ['minWidth', 'whiteSpace', 'overflowWrap']) {
+            expect(styles(table, property)).toEqual(styles(fresh, property));
+        }
+    });
+
+    it('goes by the text that a cell has now', () => {
+        page.room = 2000;
+        const table = draw([NOTE[1], '412 ms']);
+        fitTables([table]);
+        const [first, second] = table.rows[0].cells;
+        [first.textContent, second.textContent] = ['412 ms', NOTE[1]];
+        fitTables([table]);
+        expect(styles(table, 'minWidth')).toEqual(['', '8em']);
+        expect(styles(table, 'whiteSpace')).toEqual(['nowrap', '']);
     });
 
     it('fits each table by itself, and all of them in a few layouts of the page', () => {
@@ -150,7 +292,7 @@ describe('fitTables', () => {
         expect(done(tables[1]).split).toEqual([LINK[1]]);
         expect(done(tables[2]).split).toEqual([TAX[0]]);
         // One for each thing that can be done, whatever the number of tables.
-        expect(page.layouts).toBeLessThanOrEqual(9);
+        expect(page.layouts).toBeLessThanOrEqual(12);
     });
 });
 

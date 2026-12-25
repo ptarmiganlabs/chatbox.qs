@@ -8,43 +8,102 @@
  * tables are too wide for that, and does no more about it than it takes.
  */
 
-/** A longer word is an address, a path or an id, and loses nothing when it goes on in the next line. */
-const LONG_WORD = 20;
+/** A longer word is an address, an id or a compound, and a longer text is a sentence. */
+const LONG = 20;
+
+/** The characters of Chinese, Japanese and Korean. A line can end after any of them. */
+const CJK = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/gu;
 
 /**
  * Tell whether a word is a number, with its unit, sign or currency at the most.
  *
- * @param {string} word - The word.
- * @returns {boolean} True for 58,892, 00:12:31, -3% or 45MB; false for a name, or for an id with digits in it.
+ * @param {string} word - The word, or all the text of a cell.
+ * @returns {boolean} True for 58,892, 00:12:31, 412 ms or 45MB; false for a name, or for an id with digits in it.
  */
 const isNumber = (word) =>
-    word.length <= LONG_WORD && /\p{Nd}/u.test(word) && !/\p{Letter}{4}/u.test(word);
-
-/** A number alone in its cell. A browser would break 2026-12-24 after a hyphen, and 1 250 000 at a space. */
-const ALONE = /^\S*\p{Nd}\S*(\s\p{Nd}{3})*$/u;
+    word.length <= LONG && /\p{Nd}/u.test(word) && !/\p{Letter}{4}/u.test(word);
 
 /**
- * Allow the words in some of a table's cells to be split.
+ * Tell whether a number is in one piece, without a space that it can go on after in the next line.
  *
- * @param {Element} table - The table, which is too wide, so that each column is as narrow as it gets.
- * @param {number} least - The narrowest a column may become for it, in ems. One that is as narrow already
- *     stays as it is.
- * @param {function(Array<string>): boolean} which - Picks the cells, by their words.
- * @returns {function(): void} Does it.
+ * @param {string} text - All the text of a cell.
+ * @returns {boolean} True for 2026-12-24, and for 1 250 000 kr, where a space can be inside the number. False
+ *     for 412 ms and for SEK 480,000.
  */
-function split(table, least, which) {
-    const em = parseFloat(table.ownerDocument.defaultView.getComputedStyle(table).fontSize) || 0;
-    const cells = [...table.querySelectorAll('th, td')].filter(
-        (cell) => cell.offsetWidth > least * em && which(cell.textContent.split(/\s+/))
-    );
-    return () => {
-        for (const { style } of cells) {
-            style.overflowWrap = 'anywhere';
-            style.minWidth = `${least}em`;
-            style.whiteSpace = '';
-        }
-    };
+const isOnePiece = (text) =>
+    isNumber(text) && (!/\s/.test(text) || /\p{Nd}\s\p{Nd}{3}(?!\p{Nd})/u.test(text));
+
+/**
+ * Tell whether a text has an address, a path or an id in it, which loses nothing when it goes on in the next
+ * line.
+ *
+ * @param {string} text - All the text of a cell.
+ * @returns {boolean} True when a long word has a digit in it, or a sign between its letters. False for a long
+ *     compound, also with a hyphen in it or a comma after it.
+ */
+const hasAddress = (text) =>
+    text
+        .split(/\s+/)
+        .some(
+            (word) =>
+                word.length > LONG &&
+                /\p{Nd}|\p{Letter}[^\p{Letter}\p{Mark}'’-]+\p{Letter}/u.test(word)
+        );
+
+/**
+ * Work out how wide a column has to be for the Chinese, Japanese or Korean in a text, which a browser would
+ * make as narrow as one character.
+ *
+ * @param {string} text - All the text of a cell.
+ * @param {number} most - How many characters there has to be room for in a line, at the most.
+ * @returns {number} The width in ems, or 0 for a text without such characters.
+ */
+function widthFor(text, most) {
+    const characters = text.match(CJK);
+    // Some fonts have characters that are a little wider than an em.
+    return characters ? Math.min(characters.length, most) + 0.2 : 0;
 }
+
+/**
+ * Work out how wide a column has to be for the longest number in a text, so that the words beside it can be
+ * split and the number is not.
+ *
+ * @param {string} text - All the text of a cell.
+ * @returns {number} The width in ems, or 0 for a text without numbers. The digits of an address or an id do
+ *     not count, and a date can go on after its hyphens.
+ */
+function widthOfNumbers(text) {
+    const parts = text
+        .replace(CJK, ' ')
+        .split(/\s+/)
+        .filter((word) => word.length <= LONG)
+        .flatMap((word) => word.split(/[\p{Letter}-]+/u))
+        .filter((part) => /\p{Nd}/u.test(part));
+    // Few fonts have digits that are wider than this, and points and commas are narrower.
+    return 0.65 * parts.reduce((longest, part) => Math.max(longest, part.length), 0);
+}
+
+/**
+ * Write a cell's least width the way its style has it.
+ *
+ * @param {number} least - The width in ems.
+ * @returns {string} The value, which is empty for 0.
+ */
+const ems = (least) => (least ? `${Number(least.toFixed(2))}em` : '');
+
+/**
+ * Read the cells of a table.
+ *
+ * @param {Element} table - The table.
+ * @returns {Array<{cell: Element, style: CSSStyleDeclaration, text: string}>} Each cell, with its own style
+ *     and its text.
+ */
+const cellsOf = (table) =>
+    [...table.querySelectorAll('th, td')].map((cell) => ({
+        cell,
+        style: cell.style,
+        text: cell.textContent.trim(),
+    }));
 
 /**
  * Make a table's text smaller, but never smaller than the time below a message can be.
@@ -56,22 +115,72 @@ const shrink = (size) => (table) => () => {
     table.style.fontSize = `max(9px, ${size}em)`;
 };
 
+/**
+ * Allow a new line in some of the cells that were kept on one line.
+ *
+ * @param {function(string): boolean} which - Picks the cells, by their text.
+ * @returns {function(Element): function(): void} The way to do it.
+ */
+const wrap = (which) => (table) => () => {
+    for (const { style, text } of cellsOf(table)) if (which(text)) style.whiteSpace = '';
+};
+
+/**
+ * Allow the words in some of a table's cells to be split, but not the numbers beside them.
+ *
+ * @param {number} least - The narrowest a column may become for it, in ems. One that is as narrow already
+ *     stays as it is.
+ * @param {function(string): boolean} which - Picks the cells, by their text.
+ * @returns {function(Element): function(): void} The way to do it, for a table that is too wide, so that each
+ *     column is as narrow as it gets.
+ */
+const split = (least, which) => (table) => {
+    const em = parseFloat(table.ownerDocument.defaultView.getComputedStyle(table).fontSize) || 0;
+    const cells = cellsOf(table)
+        .filter(({ text }) => which(text))
+        .map((entry) => ({ ...entry, width: Math.max(least, widthOfNumbers(entry.text)) }))
+        .filter(({ cell, width }) => cell.offsetWidth > width * em);
+    return () => {
+        for (const { style, width } of cells) {
+            style.overflowWrap = 'anywhere';
+            style.minWidth = ems(width);
+        }
+    };
+};
+
 // What can be done about a table that is too wide, the mildest first. Each comes on top of those before it.
 // A way looks at the table, and answers with a function that changes it.
 const WAYS = [
     // Less space around the words.
     (table) => () => table.setAttribute('data-tight', ''),
     // Smaller text would hardly make room for a long address, so that is split before the text is shrunk.
-    (table) => split(table, 6, (words) => words.some((word) => word.length > LONG_WORD)),
+    split(6, hasAddress),
+    // A unit may go below its number.
+    wrap((text) => !isOnePiece(text)),
     shrink(0.9),
     shrink(0.8),
+    // The column of a sentence may be as narrow as its longest word, or as five characters of Japanese.
+    (table) => () => {
+        for (const { style, text } of cellsOf(table)) {
+            if (!hasAddress(text)) style.minWidth = ems(widthFor(text, 5));
+        }
+    },
     shrink(0.7),
     // The last of the space beside the words, before any of them is split.
     (table) => () => table.setAttribute('data-tight', 'most'),
     // A word that is cut in two can still be read. A number cut in two reads as two numbers.
-    (table) => split(table, 3, (words) => !words.some(isNumber)),
+    split(3, (text) => !isNumber(text)),
     shrink(0.55),
-    (table) => split(table, 0, () => true),
+    split(2, (text) => !isNumber(text)),
+    // A date may go on after a hyphen, and 1 250 000 after a space.
+    wrap(() => true),
+    // Then there is no other way than to split everything, numbers too.
+    (table) => () => {
+        for (const { style } of cellsOf(table)) {
+            style.overflowWrap = 'anywhere';
+            style.minWidth = '';
+        }
+    },
 ];
 
 /**
@@ -102,11 +211,14 @@ export function fitTables(tables) {
     for (const table of wide) {
         table.removeAttribute('data-tight');
         table.style.fontSize = '';
-        for (const { style, textContent } of table.querySelectorAll('th, td')) {
-            const text = textContent.trim();
+        for (const { cell, style, text } of cellsOf(table)) {
             style.overflowWrap = '';
-            style.minWidth = '';
-            style.whiteSpace = ALONE.test(text) && isNumber(text) ? 'nowrap' : '';
+            // With its longest word as the only limit, the column of a sentence can end up with a word per line.
+            const isSentence = cell.tagName === 'TD' && text.length > LONG;
+            style.minWidth = ems(isSentence ? 8 : widthFor(text, 8));
+            // A unit stays beside its number, and a browser would break a word after its hyphen.
+            const isWord = text.length <= LONG && /^\S+$/.test(text) && !widthFor(text, 1);
+            style.whiteSpace = isWord || isNumber(text) ? 'nowrap' : '';
         }
     }
     for (const way of WAYS) {

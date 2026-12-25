@@ -234,7 +234,7 @@ body { margin: 0; }
 .cx-body pre code { padding: 0; background: none; }
 .cx-body table { border-collapse: collapse; margin: 0 0 0.45em; }
 /* Whole words, as in the object: the bubble's own rule would let a column shrink to a letter. */
-.cx-body th, .cx-body td { border: 1px solid var(--cqs-border, #d9d9d9); padding: 2px 6px; overflow-wrap: break-word; }
+.cx-body th, .cx-body td { border: 1px solid var(--cqs-border, #d9d9d9); padding: 2px 6px; overflow-wrap: break-word; box-sizing: content-box; }
 .cx-body table[data-tight] th, .cx-body table[data-tight] td { padding: 1px 0.2em; }
 .cx-body table[data-tight='most'] th, .cx-body table[data-tight='most'] td { padding: 1px 0.1em; }
 .cx-body img { max-width: 100%; }

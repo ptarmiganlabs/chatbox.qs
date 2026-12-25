@@ -135,7 +135,12 @@ describe('BubbleBody markdown', () => {
             applyCss(objectCss());
             const { container } = render(<Message body={WIDE} />);
             const [cell] = container.querySelectorAll('td');
-            expect(cell).toHaveStyle({ overflowWrap: 'break-word', padding: '2px 6px' });
+            expect(cell).toHaveStyle({
+                overflowWrap: 'break-word',
+                padding: '2px 6px',
+                // A least width is the room for the text, without the space beside it.
+                boxSizing: 'content-box',
+            });
             container.querySelector('table').setAttribute('data-tight', '');
             // A fifth of the text's size at the sides, which is 16 pixels on this page.
             expect(cell).toHaveStyle({ padding: '1px 3.2px' });
