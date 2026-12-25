@@ -1158,8 +1158,8 @@ What cost time:
   (`box-sizing: border-box`), and the sheet does not. So both stylesheets say `content-box` for the cells of a message.
 - **Sense makes its own images and PDFs from a page with a size for column headings**, 12 pixels in May 2026.
   Neither the sheet nor the single page has that rule. In such an image, the text of a tight table became smaller
-  but its headings did not, and "Account" was split although it had room at the smaller size. So the object's
-  stylesheet says that a cell has the text size of its table.
+  but its headings did not. On a test page with the same rule, "Account" was split although it had room at the
+  smaller size. So the object's stylesheet says that a cell has the text size of its table.
 - **Nothing but the row tells that there is room again.** A bubble is as wide as what is in it, so once a table was
   made smaller, neither of them grows with the list.
 - **Look at all the tables of an export before changing one.** Fitted one by one, each table has the whole export

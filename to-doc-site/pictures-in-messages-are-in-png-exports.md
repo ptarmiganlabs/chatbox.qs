@@ -69,10 +69,12 @@ There is no setting for this.
   messages are missing in a PNG", fits 1.0, 1.1 and 1.2. Up to 1.2.2 every picture is missing, and after that only those
   that cannot be copied.
 - The site does not say yet that a Markdown message can show pictures. Usage, under **The body**, could say so, with an
-  example such as `![Sales by region](/content/Default/sales.png)`. Check that address on a Qlik Sense server first: with
-  a virtual proxy, its prefix comes before `/content`.
+  example such as `![Sales by region](/content/Default/sales.png)`. Such an address works where the address of Qlik Sense
+  has no virtual proxy prefix in it. With one, the prefix comes before `/content`: check that on a server first.
 - A picture helps here: the same slide with a phone screenshot in 1.2.2 and now.
 - Checked with a test page that makes real exports in Chrome and in Safari's engine, at 100%, 125% and 200%: JPEG, PNG,
   WebP, AVIF, GIF and SVG; pictures in lists, tables, quotes and links; twelve photos of 12 megapixels each, 0.9 seconds;
   300 pictures, 12 seconds. Each row of the table above was tried as well, with a server that stands in for each kind of
-  website. **Not tried in Qlik Sense yet.**
+  website.
+- Tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome, with pictures from two content libraries, one of
+  them with a space in its name: one tall image, slides, and conversations side by side.
