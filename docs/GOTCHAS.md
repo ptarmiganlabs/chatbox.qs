@@ -1240,3 +1240,24 @@ drawn", which compares the addresses with those on the sheet; `test/component/ex
 in its messages". jsdom loads no pictures and has no cache, so their answers are made up. After a change, export a
 message with a picture from the page's own server, one from a site that allows copying and one from a site that does
 not, all three after the page has shown them._
+
+## 70. Chrome gives back an empty text for a page that is too long, and no error
+
+An HTML export writes its page with `XMLSerializer`. Each picture is in it as a data URL, once for every message that
+shows it, and so is each avatar. An avatar of 140 KB is 187,000 characters. A conversation of 5,000 messages, the default
+for **Maximum messages**, can show it 3,000 times. That is more than the longest string Chrome has, 536,870,888
+characters.
+
+`serializeToString` then answers an empty string. The export saved a stylesheet with no page, and the corner said
+**Saved 5,000 messages as HTML**. It was like that from 1.0.0 to 1.2.2. Putting strings together to one that is too long
+does throw an error, `Invalid string length`, so nothing but the file itself showed the fault.
+
+`filePictures` in `src/export/export-assets.js` now counts what each picture takes up, times the messages that show it,
+and stops at 400 MB. The pictures in messages come first. An avatar that there is no room for is drawn as initials. For a
+conversation whose text alone is too long, `exportHtml` takes an empty page for the error it is.
+
+**Rule:** count what is repeated before writing it out, and look at what came back before saying that it was saved.
+
+_Guard: `test/unit/export-assets.test.js`, "leave the avatars what room there is, each time one is shown";
+`test/unit/run-export.test.js`, "saves no empty file, which is what Chrome writes when it is too long". Both stand in for
+a browser, which needs hundreds of megabytes to get there._

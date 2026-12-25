@@ -56,6 +56,9 @@ const DETAILED_WIDTH = 2560;
 /** The most bytes of pictures in an HTML file for them to be that wide. More are made as small as for an image. */
 const MAX_DETAILED_BYTES = 50000000;
 
+/** The most bytes of avatars and pictures in an HTML file. Chrome writes no page over 536,870,888 (GOTCHAS 70). */
+const MAX_FILE_BYTES = 400000000;
+
 /** How many times as tall as it is wide a picture can be and still be read when it is made to fit a slide. */
 const LONG = 3;
 
@@ -428,21 +431,21 @@ export function blobToDataUrl(blob) {
 }
 
 /**
- * List the avatars an export shows.
+ * Count the avatars an export shows.
  *
  * @param {object} model - The export model.
- * @returns {Array<string>} Each picture's URL once.
+ * @returns {Map<string, number>} How many times each is shown, by its URL.
  */
-export function avatarUrls(model) {
-    if (!model?.avatars) return [];
-    const urls = new Set();
+export function countAvatars(model) {
+    const times = new Map();
+    if (!model?.avatars) return times;
     for (const row of model.rows) {
         for (const cell of row.cells ?? []) {
             const url = cell?.showAuthor ? cell.message.author?.avatarUrl : null;
-            if (url) urls.add(url);
+            if (url) times.set(url, (times.get(url) ?? 0) + 1);
         }
     }
-    return [...urls];
+    return times;
 }
 
 /**
@@ -622,26 +625,27 @@ function addressElsewhere(url, doc) {
 }
 
 /**
- * Get the pictures in messages ready for an HTML file.
+ * Get the avatars, and the pictures in messages, ready for an HTML file.
  *
- * The file holds them, so that they are there wherever it is opened. One that it cannot hold is linked to, when it is
- * on another site: the reader's own browser may well show it.
+ * The file holds them, so that they are there wherever it is opened. A picture that it cannot hold is linked to, when
+ * it is on another site: the reader's own browser may well show it.
  *
  * @param {object} model - The export model.
  * @param {object} [options] - Options.
  * @param {Function} [options.fetchImpl] - Fetches a URL.
  * @param {Document} [options.doc] - The page.
  * @param {number} [options.maxBytes] - The most bytes of them the file holds.
- * @param {number} [options.maxDetailed] - The most bytes of them for large ones to stay {@link DETAILED_WIDTH} wide.
- * @returns {Promise<Map<string, ?{src: string, linked: boolean}>>} Where each picture is loaded from, in the file or
- *     out of it; null for one that the file has to do without.
+ * @param {number} [options.maxDetailed] - The most bytes of pictures in messages for large ones to stay
+ *     {@link DETAILED_WIDTH} wide.
+ * @returns {Promise<{pictures: Map<string, ?{src: string, linked: boolean}>, avatars: Map<string, ?string>}>} Where
+ *     each is loaded from, in the file or out of it; null for one that the file has to do without.
  */
 export async function filePictures(
     model,
     {
         fetchImpl,
         doc = globalThis.document,
-        maxBytes = MAX_PICTURES_BYTES,
+        maxBytes = MAX_FILE_BYTES,
         maxDetailed = MAX_DETAILED_BYTES,
     } = {}
 ) {
@@ -682,5 +686,9 @@ export async function filePictures(
         const address = src ? null : addressElsewhere(url, doc);
         pictures.set(url, src || address ? { src: src ?? address, linked: !src } : null);
     }
-    return pictures;
+    // After what the messages say, since initials can stand in for a face.
+    const faces = countAvatars(model);
+    const avatars = await inlineAvatars([...faces.keys()], { fetchImpl });
+    for (const [url, src] of avatars) avatars.set(url, hold(src, faces.get(url)));
+    return { pictures, avatars };
 }

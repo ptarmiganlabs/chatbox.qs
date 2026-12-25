@@ -586,11 +586,11 @@ The export takes the app's theme colours, a dark theme included, and draws highl
 as the object does. Where the theme gives charts no background of their own, as Sense Classic does, the
 page is white, or near-black when the theme's text is light. Day separators name the date itself, never
 Today. A participant colour too pale to read as a name is darkened, or on a dark theme lightened. An
-avatar from a site that does not allow it to be copied is drawn as initials. A picture in a message from
-such a site is a box with its description in a PNG. An HTML file links to it, and shows it to whoever can
-reach that site. The corner says how many pictures are missing or linked; a PDF has them all. The PDF and
-the PNG use the theme's font; the HTML file names it but does not carry it, so a reader who does not have
-it sees their own system font.
+avatar from a site that does not allow it to be copied is drawn as initials, and so is one that would take
+an HTML file past 400 MB. A picture in a message from such a site is a box with its description in a PNG.
+An HTML file links to it, and shows it to whoever can reach that site. The corner says how many pictures
+are missing or linked; a PDF has them all. The PDF and the PNG use the theme's font; the HTML file names it
+but does not carry it, so a reader who does not have it sees their own system font.
 
 Files are named after the object, the conversation when one is exported alone, and the day, e.g.
 `Support chats - Order 1042 - 2026-11-18.pdf`. Nothing leaves the browser: the file is made there and

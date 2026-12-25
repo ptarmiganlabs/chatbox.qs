@@ -233,6 +233,16 @@ describe('runExport as HTML', () => {
         });
     });
 
+    it('saves no empty file, which is what Chrome writes when it is too long', async () => {
+        vi.spyOn(XMLSerializer.prototype, 'serializeToString').mockReturnValue('');
+        const notice = await runExport({ view: VIEW, choice: { format: 'html' } });
+        expect(notice).toEqual({
+            level: 'error',
+            text: 'The export did not work: the conversation is too long for one file',
+        });
+        expect(saved).toHaveLength(0);
+    });
+
     it('answers null with nothing to export, and saves nothing', async () => {
         const empty = { ...VIEW, conversation: { ...VIEW.conversation, messages: [] } };
         expect(await runExport({ view: empty, choice: { format: 'html' } })).toBeNull();

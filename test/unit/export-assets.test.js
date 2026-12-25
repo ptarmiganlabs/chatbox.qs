@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
-    avatarUrls,
+    countAvatars,
     countPictures,
     cssString,
     facesFromFiles,
@@ -79,7 +79,7 @@ describe('avatars', () => {
         message: { author: { avatarUrl: url } },
     });
 
-    it('lists each picture shown once, only where the sender is shown', () => {
+    it('counts how often each is shown, only where the sender is', () => {
         const model = {
             avatars: true,
             rows: [
@@ -89,10 +89,14 @@ describe('avatars', () => {
                     kind: 'messages',
                     cells: [cell('https://a/1.png'), cell('https://a/2.png', false)],
                 },
+                { kind: 'messages', cells: [cell('https://a/3.png'), cell(null)] },
             ],
         };
-        expect(avatarUrls(model)).toEqual(['https://a/1.png']);
-        expect(avatarUrls({ ...model, avatars: false })).toEqual([]);
+        expect([...countAvatars(model)]).toEqual([
+            ['https://a/1.png', 2],
+            ['https://a/3.png', 1],
+        ]);
+        expect(countAvatars({ ...model, avatars: false }).size).toBe(0);
     });
 
     it('inlines what can be fetched, and maps the rest to null', async () => {
@@ -318,7 +322,8 @@ describe('pictures in messages', () => {
             rows: urls.map((url) => ({ kind: 'messages', cells: [cell(`![x](${url})`)] })),
         });
         /** Give the pictures in its messages, as the file gets them. */
-        const inFile = (model, options) => filePictures(model, { doc: page(), ...options });
+        const inFile = async (model, options) =>
+            (await filePictures(model, { doc: page(), ...options })).pictures;
         /** Tell which of them are in the file. */
         const heldOf = (map) => [...map].filter(([, value]) => value).map(([url]) => url);
         /** Answers with a picture as large as its name says. */
@@ -390,7 +395,7 @@ describe('pictures in messages', () => {
             });
         });
 
-        it('are in it every time they are shown, as long as there is room', async () => {
+        it('are in it every time they are shown, up to what a browser can write', async () => {
             const model = showing('/300.png', '/60.png', '/300.png', '/30.png', '/300.png');
             const held = async (maxBytes) =>
                 heldOf(await inFile(model, { fetchImpl: bySize, maxBytes }));
@@ -398,6 +403,29 @@ describe('pictures in messages', () => {
             expect(await held(1430)).toEqual(['/300.png', '/60.png', '/30.png']);
             expect(await held(1429)).toEqual(['/300.png', '/60.png']);
             expect(await held(1265)).toEqual(['/60.png', '/30.png']);
+        });
+
+        it('leave the avatars what room there is, each time one is shown', async () => {
+            const row = (avatarUrl) => ({
+                kind: 'messages',
+                cells: [
+                    {
+                        showAuthor: true,
+                        message: { ...cell('![x](/300.png)').message, author: { avatarUrl } },
+                    },
+                ],
+            });
+            const rows = ['/60.png', '/60.png', '/30.png'].map(row);
+            const held = async (maxBytes) => {
+                const options = { fetchImpl: bySize, doc: page(), maxBytes };
+                const { pictures, avatars } = await filePictures({ avatars: true, rows }, options);
+                expect([...avatars.keys()]).toEqual(['/60.png', '/30.png']);
+                return [heldOf(pictures), heldOf(avatars)];
+            };
+            // The picture has 1266 of them, one face 102 characters twice, the other 62.
+            expect(await held(1532)).toEqual([['/300.png'], ['/60.png', '/30.png']]);
+            expect(await held(1531)).toEqual([['/300.png'], ['/60.png']]);
+            expect(await held(1469)).toEqual([['/300.png'], ['/30.png']]);
         });
     });
 });
