@@ -1,3 +1,16 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#55, into the site's preview branch. Goran approved the pages on
+the preview on 2026-12-25. The v1.2, v1.1 and v1.0 lines: 0.6 has no such export.
+Pages: Copying and exporting, under "PNG": in v1.2 that a message too long for one image continues on the next,
+the table of lengths on slides, and a 1.2.2 gate; in v1.1 and v1.0 a third fault in the warning. Troubleshooting,
+"Messages are missing at the end of a PNG", in all three: a very long message lost its end, and an upgrade to 1.2.2
+puts both causes right.
+Worded differently: the sender's picture is an avatar there, as on the rest of the site.
+Added: the first slide has less room when it has the title block.
+Left out: that a slide shrinks to half the usual size at the least, that a conversation with long messages can take
+more slides than it did, and that conversations side by side have more lines for the same text.
+-->
+
 # A very long message continues on the next image
 
 _Requires Chatbox.qs 1.2.2 or later._
