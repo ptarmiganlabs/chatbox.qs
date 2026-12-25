@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
@@ -124,6 +125,27 @@ describe('BubbleBody markdown', () => {
             expect(observers.size).toBe(0);
         });
 
+        it('is fitted to a picture that loads at once, as one does that the browser has kept', () => {
+            vi.stubGlobal('requestAnimationFrame', (run) => run());
+            layOutTables(400);
+            /** Lets the picture load in the step that draws it, which is over before the next effects. */
+            function LoadAtOnce() {
+                useLayoutEffect(() => {
+                    const picture = document.querySelector('td img');
+                    Object.defineProperty(picture, 'naturalWidth', { value: 16 });
+                    picture.dispatchEvent(new Event('load'));
+                }, []);
+                return null;
+            }
+            const { container } = render(
+                <>
+                    <Message body={NARROW.replace('North', '![Up](/up.png) North')} />
+                    <LoadAtOnce />
+                </>
+            );
+            expect(container.querySelector('td img').style.minWidth).toBe('16px');
+        });
+
         it('is left to an export, which draws in a frame of its own and fits all of them at once', () => {
             const frame = document.body.appendChild(document.createElement('iframe'));
             layOutTables(150, frame.contentWindow);
@@ -162,6 +184,13 @@ describe('BubbleBody markdown', () => {
     });
 
     describe('pictures', () => {
+        it('are as wide as their message at the most', () => {
+            applyCss(objectCss());
+            const body = '![Leaf](/leaf.jpg)';
+            const { container } = render(<BubbleBody body={body} format="markdown" />);
+            expect(container.querySelector('img')).toHaveStyle({ maxWidth: '100%' });
+        });
+
         it('are left to the browser, by the address they have in the message', () => {
             const body = '![Sales](/content/Default/sales.png "Last year")';
             const { container } = render(<BubbleBody body={body} format="markdown" />);

@@ -21,7 +21,7 @@
  * and each piece is still a React child. The body is memoised, so stepping or a
  * resize redraws only the bodies whose own marks changed.
  */
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, memo, useContext, useLayoutEffect, useRef } from 'react';
 import Markdown from 'react-markdown';
 import { REMARK_PLUGINS, rehypeHighlights } from '../highlight/markdown-projection';
 import styles from './chat.module.css';
@@ -76,7 +76,8 @@ function FittedTable({ children }) {
     useLayoutEffect(() => {
         if (ref.current.ownerDocument === document) fitTables([ref.current]);
     });
-    useEffect(() => {
+    // In the same step, because a picture that the browser has kept can load before the next one.
+    useLayoutEffect(() => {
         if (ref.current.ownerDocument === document) return keepFitted(ref.current);
         return undefined;
     }, []);

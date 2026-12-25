@@ -475,6 +475,11 @@
     background: rgb(0 0 0 / 6%);
 }
 
+/* At the most as wide as the message. How narrow one gets in a table is for fitTables() to say (GOTCHAS 71). */
+.bodyMarkdown img {
+    max-width: 100%;
+}
+
 .bodyMarkdown table {
     border-collapse: collapse;
 }

@@ -11,6 +11,9 @@
 /** A longer word is an address, an id or a compound, and a longer text is a sentence. */
 const LONG = 20;
 
+/** A picture that is no wider than this, in pixels, is an icon, and stays on one line with a word beside it. */
+const ICON = 48;
+
 /** The characters of Chinese, Japanese and Korean. A line can end after any of them. */
 const CJK = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/gu;
 
@@ -116,6 +119,65 @@ const shrink = (size) => (table) => () => {
 };
 
 /**
+ * Work out how wide a picture is when it has all the room it needs.
+ *
+ * @param {HTMLImageElement} picture - The picture.
+ * @returns {number} Its own width in pixels, or less where the page limits its height, as a slide does. 0 for
+ *     one that has not loaded, which can turn out to have any width.
+ */
+function widthOf(picture) {
+    const { naturalWidth, naturalHeight } = picture;
+    const { maxHeight } = picture.ownerDocument.defaultView.getComputedStyle(picture);
+    // A height in percent is no limit here, since a message is as high as what is in it.
+    const most = maxHeight.endsWith('px') ? parseFloat(maxHeight) : Infinity;
+    return naturalHeight
+        ? (naturalWidth * Math.min(naturalHeight, most)) / naturalHeight
+        : naturalWidth;
+}
+
+/**
+ * Write the width of a picture the way its style has it.
+ *
+ * @param {number} whole - The width it has when it has all the room it needs, in pixels.
+ * @param {string} [limit] - The most it may be.
+ * @returns {string} The value, which is empty for a picture without a width.
+ */
+function upTo(whole, limit) {
+    if (!whole) return '';
+    return limit ? `min(${whole}px, ${limit})` : `${whole}px`;
+}
+
+/**
+ * Say how narrow and how wide the pictures in a table can be.
+ *
+ * The stylesheets say that a picture is as wide as what it is in, at the most. In a table, a browser takes that
+ * to mean that it can also be as narrow as you like, and gives its room to the text beside it: an icon of 16
+ * pixels became 1 (GOTCHAS 71).
+ *
+ * @param {string} [least] - The least width of a picture, unless it is narrower itself. Without it, it keeps
+ *     all of its own width.
+ * @param {string} [most] - The width that one larger than an icon has where there is room. Without it, as much
+ *     as it can get.
+ * @returns {function(Element): function(): void} The way to do it.
+ */
+const sizePictures = (least, most) => (table) => {
+    const pictures = [...table.querySelectorAll('img')].map((picture) => ({
+        cell: picture.closest('th, td'),
+        style: picture.style,
+        whole: widthOf(picture),
+    }));
+    return () => {
+        for (const { cell, style, whole } of pictures) {
+            style.minWidth = upTo(whole, least);
+            // A number stays on one line with an icon, and the column has room for the least of both.
+            style.width = most ? upTo(whole, whole > ICON ? most : least) : '';
+            // A large one takes up its whole line. A word that had to stay on it would stick out of the cell.
+            if (whole > ICON) cell.style.whiteSpace = '';
+        }
+    };
+};
+
+/**
  * Allow a new line in some of the cells that were kept on one line.
  *
  * @param {function(string): boolean} which - Picks the cells, by their text.
@@ -151,8 +213,12 @@ const split = (least, which) => (table) => {
 // What can be done about a table that is too wide, the mildest first. Each comes on top of those before it.
 // A way looks at the table, and answers with a function that changes it.
 const WAYS = [
+    // Smaller pictures.
+    sizePictures('10em'),
     // Less space around the words.
     (table) => () => table.setAttribute('data-tight', ''),
+    // Text needs the room more than a picture does.
+    sizePictures('5em', '10em'),
     // Smaller text would hardly make room for a long address, so that is split before the text is shrunk.
     split(6, hasAddress),
     // A unit may go below its number.
@@ -165,6 +231,8 @@ const WAYS = [
             if (!hasAddress(text)) style.minWidth = ems(widthFor(text, 5));
         }
     },
+    // Pictures as small as an icon, before the text gets as small as the time.
+    sizePictures('2em', '5em'),
     shrink(0.7),
     // The last of the space beside the words, before any of them is split.
     (table) => () => table.setAttribute('data-tight', 'most'),
@@ -208,6 +276,7 @@ function isTooWide(table) {
  */
 export function fitTables(tables) {
     let wide = [...tables];
+    const wholePictures = wide.map((table) => sizePictures()(table));
     for (const table of wide) {
         table.removeAttribute('data-tight');
         table.style.fontSize = '';
@@ -221,6 +290,7 @@ export function fitTables(tables) {
             style.whiteSpace = isWord || isNumber(text) ? 'nowrap' : '';
         }
     }
+    for (const change of wholePictures) change();
     for (const way of WAYS) {
         wide = wide.filter(isTooWide);
         const changes = wide.map((table) => way(table));
@@ -247,20 +317,39 @@ export function keepFitted(table) {
     const sizes = () => `${row.clientWidth} ${table.offsetWidth} ${table.offsetHeight}`;
     let fitted = sizes();
     let frame = null;
-    const observer = new ResizeObserver(() => {
-        // Not right here: a browser reports it as an error when what is observed is resized in this call.
+    /**
+     * Fit the table again in the next frame, if something has changed.
+     *
+     * @returns {void}
+     */
+    const fitSoon = () => {
+        // Not right here: a browser reports it as an error when what is observed is resized in the observer's call.
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
-            // Fitting a table resizes it, which is reported here as well.
+            // Fitting a table resizes it, which is reported as well.
             if (sizes() === fitted) return;
             fitTables([table]);
             fitted = sizes();
         });
-    });
+    };
+    /**
+     * Fit the table to a picture in it that has loaded, and has a size only now.
+     *
+     * @returns {void}
+     */
+    const onLoad = () => {
+        // The table can have the same size as before, with an icon in it that is one pixel wide.
+        fitted = null;
+        fitSoon();
+    };
+    const observer = new ResizeObserver(fitSoon);
     observer.observe(row);
     observer.observe(table);
+    // This event does not bubble, but it can be caught on its way down.
+    table.addEventListener('load', onLoad, true);
     return () => {
         cancelAnimationFrame(frame);
         observer.disconnect();
+        table.removeEventListener('load', onLoad, true);
     };
 }

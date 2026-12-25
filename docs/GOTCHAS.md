@@ -1179,20 +1179,25 @@ What cost time:
 - **The page of an export is a table too**, and the rules for its cells reached the tables in messages. Every column
   after the first had 18 pixels too much on its left, and column headings were not bold. Rules for the page's own
   cells name the row they are in: `.cx-row > td`, never `.cx-board td`.
+- **In an export, a bubble on the right is as wide as what is in it**, so no table was ever too wide for one. In 1.2.2
+  such a table kept its full width. It covered the conversation beside it, and in the first lane its first columns were
+  cut off at the edge of the page. The pages this was tried on had messages on the left only. The bubble now has
+  `max-width: 100%`.
 
 **Rule:** never let a column shrink below its longest word without measuring that the table needs it. A word cut in
 two can still be read, but a number cut in two reads as two numbers.
 
 _Guard: `test/unit/fit-tables.test.js`; `test/component/bubble-body.test.jsx`, "a table";
 `test/unit/run-export.test.js`, one test for each kind of file; `test/component/export-document.test.jsx`, "gives a
-table in a message the look it has in the object, not that of the page around it";
+table in a message the look it has in the object, not that of the page around it" and "gives a right-hand message no
+more than its own room, however wide the table in it is";
 `test/component/markdown-highlights.test.jsx`, "lets a label in a table of the object go below its value, which
 stays on one line" and "has room for the box of a label in its cell in a tight table of the object". jsdom lays
 nothing out, so `test/helpers/table-layout.js` works out the widths of columns as a browser does, with letters that
 are all as wide. jsdom also ignores which selector is the more specific, so the test of an export's page lists the
 rules that match instead. After a change, look at a table of five columns with a long text in one of them, once with a
-number in it and once in Japanese, in an object 300 pixels wide, in every lane of an export of three conversations, and
-in Sense's own **Download as...** of a narrow object._
+number in it and once in Japanese, in an object 300 pixels wide, on both sides of every lane of an export of three
+conversations, and in Sense's own **Download as...** of a narrow object._
 
 ## 69. An image cannot fetch the pictures in its messages, and the browser may refuse to hand them over
 
@@ -1261,3 +1266,46 @@ conversation whose text alone is too long, `exportHtml` takes an empty page for 
 _Guard: `test/unit/export-assets.test.js`, "leave the avatars what room there is, each time one is shown";
 `test/unit/run-export.test.js`, "saves no empty file, which is what Chrome writes when it is too long". Both stand in for
 a browser, which needs hundreds of megabytes to get there._
+
+## 71. A picture that may be no wider than its message shrinks to nothing in a table
+
+On the sheet, a picture in a Markdown message always had its own width. A photo of 4000 pixels stuck out of its message
+by 3300, covered the conversations beside it, and the list scrolled sideways. A table with that photo in it was as wide
+as the photo. `fitTables()` then made its text as small as it gets and split all its numbers, and it was still too wide.
+
+`max-width: 100%` is right for a picture between the lines of a text. **In a table it does more.** A column gets its
+width from what is in it, so a browser takes a limit in percent to mean that the picture can be as narrow as you like,
+and gives the room to the long text beside it. Exports have had that rule since 1.0.0. An icon of 16 pixels was 5 wide in
+an export of one conversation, and could not be seen in one of three.
+
+So `fitTables()` gives the pictures in a table a least width too. At first it is all of their own, so a table that fits
+looks as it did. In a table that is too wide they get narrower before the text gets smaller, and then once more before
+the text gets as small as the time. A photo can end up as small as an icon. An icon of 16 pixels keeps its size, and a
+larger one gets no narrower than twice the size of the text. These numbers come from 300 random tables with pictures, at
+three widths. Try another order on many tables before changing it.
+
+What cost time:
+
+- **A picture has no width until it has loaded, and it can load before anyone watches the table.** React runs a layout
+  effect in the step that draws, and other effects a little later. A picture that the browser has kept can load in
+  between, and the table is never fitted to it. In Safari's engine that showed in 55 of 900 tables. So `FittedTable` fits a
+  table and starts to watch it in the same step.
+- **A table does not tell that a picture in it has loaded.** Beside a long text it is as wide as its message either way.
+  So `keepFitted` listens for `load`. The event does not bubble, but it can be caught on its way down.
+- **A least width and a limited height put a picture out of proportion.** On a slide, a picture is at most two thirds of
+  the slide's height. A tall one with its own width as the least kept that width and lost only height. `widthOf` works out
+  how wide it is at the height it gets.
+- **A word that has to stay on its line sticks out of a cell with a large picture**, which takes up the whole line. A
+  word stays beside an icon, and may go below anything larger.
+- **The room that a column keeps for a picture is its least width, not the width it is drawn at.** An icon that was drawn
+  wider pushed the number beside it up to 12 pixels into the next column. The test pages only had icons of 16 and 24
+  pixels, where that hardly shows. Qlik Sense's own icon of 32 pixels showed it. So an icon is drawn at its least width.
+
+**Rule:** a limit in percent takes away the least width of what it limits. Look at it in a table, beside a long text.
+
+_Guard: `test/unit/fit-tables.test.js`, "with pictures", and the test of `keepFitted` with a picture that has loaded;
+`test/component/bubble-body.test.jsx`, "are as wide as their message at the most" and "is fitted to a picture that loads
+at once, as one does that the browser has kept". jsdom loads no pictures and lays nothing out, so their sizes are made
+up, and `test/helpers/table-layout.js` treats them as a browser does. After a change, look at a table with a photo, a long
+text, and icons of 16, 32 and 48 pixels beside numbers, in an object 300 pixels wide and in an export of three
+conversations, in Safari as well._
