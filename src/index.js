@@ -72,6 +72,7 @@ import {
 } from './qix/field-selection';
 import { selectInObjectSession } from './qix/object-selection';
 import { render, destroy } from './ui/chat-renderer';
+import { waitForPictures } from './ui/pictures-in-sight';
 import ChatLog from './ui/ChatLog';
 import { Empty, Failed, Loading, NotConfigured, emptyStateMessage } from './ui/states';
 import { watchColorBehind } from './ui/color-behind';
@@ -630,6 +631,14 @@ export default function supernova(galaxy) {
                     isStale: () => highlightRunRef.current !== run,
                 });
             }, [staleLayout, app, companionVersion]);
+
+            // Sense's own downloads, and a story: Sense takes its picture once nebula says that the drawing is
+            // finished, and nebula waits for this too. It starts when the rows are there, and the render effect
+            // below draws them in the next frame.
+            const snapshotPage = isSnapshot(staleLayout) ? page : null;
+            usePromise(async () => {
+                if (snapshotPage && element) await waitForPictures(element);
+            }, [snapshotPage, element]);
 
             // What covers messages has the colour of the sheet where the sheet shows through the object
             // (GOTCHAS 64). A sheet that changes colour under it does not make the object draw again.

@@ -602,7 +602,9 @@ object once, at one size, on the server: a long conversation is cut at the objec
 is one page. They still work, and start where the reader is: at the first message on screen, shown whole,
 or at the end for a reader who has scrolled there. With conversations side by side each one starts at its
 own. So do **Download sheet as PDF** and a snapshot for a story; one saved in a story before 1.2.0 keeps
-starting at the top. **Export conversation…** makes the whole conversation, in the reader's browser.
+starting at the top. The pictures in the messages shown are in the file too, unless the server needs more
+than two seconds to load them. **Export conversation…** makes the whole conversation, in the reader's
+browser.
 
 ## Getting started
 

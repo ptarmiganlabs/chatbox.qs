@@ -25,6 +25,7 @@ import { createContext, memo, useContext, useLayoutEffect, useRef } from 'react'
 import Markdown from 'react-markdown';
 import { REMARK_PLUGINS, rehypeHighlights } from '../highlight/markdown-projection';
 import styles from './chat.module.css';
+import { keepScrollbarClear } from './code-blocks';
 import { fitTables, keepFitted } from './fit-tables';
 import HighlightedText from './HighlightedText';
 import HighlightMark from './HighlightMark';
@@ -85,6 +86,25 @@ function FittedTable({ children }) {
 }
 
 /**
+ * Render a block of code, whose scrollbar covers nothing.
+ *
+ * An export has no scrollbars: it breaks a line of code that is too long.
+ *
+ * @param {object} props - Component props from react-markdown.
+ * @param {object} [props.children] - The code.
+ * @returns {object} The rendered block.
+ */
+function CodeBlock({ children }) {
+    const ref = useRef(null);
+    // After every render: the message may hold other code now.
+    useLayoutEffect(() => {
+        if (ref.current.ownerDocument === document) return keepScrollbarClear(ref.current);
+        return undefined;
+    });
+    return <pre ref={ref}>{children}</pre>;
+}
+
+/**
  * The pictures of an export that has to carry them (`export-assets.js`), by the address each has in its message.
  * Null everywhere else: on the sheet the browser loads every picture itself.
  */
@@ -109,7 +129,13 @@ function Picture({ src, alt, title }) {
 }
 
 /** The elements react-markdown renders with components of ours; one object, not one per render. */
-const COMPONENTS = { a: SafeLink, img: Picture, mark: MarkdownMark, table: FittedTable };
+const COMPONENTS = {
+    a: SafeLink,
+    img: Picture,
+    mark: MarkdownMark,
+    pre: CodeBlock,
+    table: FittedTable,
+};
 
 /**
  * Render a message body.

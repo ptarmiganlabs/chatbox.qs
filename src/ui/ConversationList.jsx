@@ -88,7 +88,8 @@ function daysOf(dayGroups, count) {
  * @param {function(number): void} [props.onRange] - Called with the conversation index of the first
  *   message the virtualizer draws, as it changes.
  * @param {object} [props.context] - Handed to the virtualizer as its context: which list it is.
- * @param {object} [props.scrollerStyle] - Style for the virtualizer's scrolling element, beside its height.
+ * @param {?object} [props.scrollerStyle] - Style for the element that scrolls: the virtualizer's, or the list
+ *   itself when it draws every message.
  * @returns {object} The rendered list.
  */
 export function ConversationList({
@@ -379,12 +380,14 @@ export function ConversationList({
 
     let listClass = styles.list;
     // Every row rendered in a live object: the list itself must scroll.
-    if (renderAll && live) listClass += ` ${styles.listScroll}`;
+    const scrollsItself = renderAll && live;
+    if (scrollsItself) listClass += ` ${styles.listScroll}`;
     if (start > 0) listClass += ` ${styles.listPartway}`;
 
     return (
         <div
             className={listClass}
+            style={scrollsItself ? scrollerStyle : null}
             role="list"
             aria-label={label}
             aria-busy={busy ? 'true' : undefined}

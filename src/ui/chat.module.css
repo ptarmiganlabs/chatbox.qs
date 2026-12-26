@@ -54,9 +54,12 @@
     line-height: 1.45;
 }
 
+/* All the height that is left. 0% and not auto, here and wherever a column holds the list: with auto the browser
+   lays every message out to see how high they all are, for each change in one of them (GOTCHAS 72). And not 0:
+   in a frame that has no height of its own, 0% is as high as the messages, and 0 is nothing at all. */
 .main {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-height: 0;
     min-width: 0;
     position: relative;
@@ -467,6 +470,7 @@
     background: rgb(0 0 0 / 6%);
 }
 
+/* Safari would let the scrollbar cover what is below: see code-blocks.js. */
 .bodyMarkdown pre {
     margin: 0 0 0.4em;
     padding: 6px 8px;
@@ -1121,7 +1125,7 @@ button.chip:focus-visible {
 
 .laneColumns {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-width: 0;
     min-height: 0;
 }
@@ -1271,20 +1275,19 @@ button.laneHeader:focus-visible {
 
 .laneBody {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-width: 0;
     min-height: 0;
 }
 
-/* Linked scrolling: the lanes are the columns of one list of rows. The headers reserve the gutter the
-   scroller's scrollbar takes, and the ruler's width when it shows, so their columns line up with the
-   rows' cells. */
+/* Linked scrolling: the lanes are the columns of one list of rows. The headers keep free what the list's
+   scrollbar takes, which LaneBoard.jsx sets on both, and the ruler's width when it shows, so their columns
+   line up with the rows' cells. Only what can scroll, or is cut like this, has a gutter for a scrollbar. */
 .laneHeaders {
     flex: none;
     display: grid;
     grid-template-columns: repeat(var(--cqs-lanes, 1), minmax(0, 1fr));
     overflow: hidden;
-    scrollbar-gutter: stable;
 }
 
 .laneHeaders[data-ruler='true'] {
