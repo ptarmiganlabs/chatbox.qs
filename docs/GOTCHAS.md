@@ -1344,3 +1344,35 @@ What cost time:
 _Guard: `test/component/list-height.test.jsx`. It reads the styles only. After a change to how the list, the lanes or the
 side pane are laid out, turn the setting off for 200 messages with tables, and look at how long the page is busy. Look at
 the object in a frame without a height too._
+
+## 73. Qlik Sense photographs the object when nebula says that it is drawn, and the pictures came later
+
+For its own downloads, Qlik Sense draws the object again, in a page of its own on the server, and photographs it
+(entry 63). With 1.2.3, eight of ten images of one object had neither of two photos in its messages, and two had only the
+first.
+
+That page waits for one thing, as its client code shows (May 2026): the promise that nebula's `render()` answers with.
+nebula keeps it open until the promises given to `usePromise` have settled. It knows of nothing else that an object may
+still be busy with. Two things came later:
+
+- **What React draws.** `root.render()` asks for a drawing, and returns before it is there. On a test page that makes the
+  same calls as Qlik Sense, the messages were there in time in 1 of 17 cases. In Qlik Sense they always were, by luck.
+- **The pictures.** A browser asks for a picture only once the message with it is drawn.
+
+**Rule:** whatever a download has to show must be there when nebula's promise settles. So a snapshot is drawn at once,
+with `flushSync` (`src/ui/chat-renderer.js`), and waits in a `usePromise` for the pictures that can be seen
+(`src/ui/pictures-in-sight.js`). Anything new that comes later than the rows needs the same.
+
+- **The wait ends after two seconds, whatever is missing.** Qlik's support articles say that the printing service gives up
+  after 10 seconds, unless it is set up otherwise. The reader then gets an error and no file. A picture that does not
+  exist says so at once, but one whose server does not answer says nothing.
+- **Only what can be seen counts.** A snapshot draws every message, also those below the edge of the picture. A browser
+  need not load what is out of sight, and then never says that it has.
+- **It looks again after each picture.** One that has loaded moves what is around it, and can bring another into sight.
+- **The tests' stand-in for nebula ran effects inside React**, where `flushSync` cannot draw. nebula runs them outside, and
+  `test/helpers/object-host.jsx` does now too.
+
+_Guard: `test/component/sense-download.test.jsx`, with nebula itself instead of the stand-in;
+`test/unit/pictures-in-sight.test.js`; `test/unit/chat-renderer.test.js`, "has drawn a snapshot when it returns, for Sense
+to take its picture". jsdom loads no pictures. After a change, download an object with two large photos from Qlik Sense,
+as an image and as a PDF._

@@ -139,7 +139,8 @@ export that starts partway says how many messages it left out.
 
 Sense's own "Download as image" and "Download as PDF" still work, and start at
 the first message on screen. They draw the object once, at one size, on the
-server, so a long conversation is cut at the object's frame.
+server, so a long conversation is cut at the object's frame. A picture in a
+message is in the file if the server can load it within two seconds.
 
 DOCUMENTATION
 -------------
