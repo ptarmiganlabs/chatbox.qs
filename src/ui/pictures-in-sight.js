@@ -3,7 +3,7 @@
  *
  * For its own downloads Sense draws the object again, and photographs it as soon as nebula says that the drawing is
  * finished. The browser asks for the pictures in it only once it is drawn, so a photo in a message was missing in most
- * of the files.
+ * of the files (GOTCHAS 73).
  */
 
 /**

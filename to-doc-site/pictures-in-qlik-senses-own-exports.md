@@ -50,4 +50,7 @@ There is no setting for this.
 - Checked on a test page that draws the object with the calls that Qlik Sense makes, in Chrome and in Safari's engine.
   Pictures that took 0.3 to 1.7 seconds were there each time, in messages, tables, avatars, and conversations side by side.
   For one that took 5 seconds, and one that never came, the page went on after 2.0 seconds.
-- Not tried in Qlik Sense yet. Try an image and a PDF there before publishing.
+- Tried in Qlik Sense Enterprise on Windows May 2026 too, in Chrome. Both photos were in each of ten images and five PDFs
+  of the same object. The photo that could be seen was also in an image from the object's menu and in the PDF of the whole
+  sheet. Beside a picture whose server never answers and one that does not exist, both photos were in five of five
+  images. Those took 3.3 seconds, as long as without pictures.
