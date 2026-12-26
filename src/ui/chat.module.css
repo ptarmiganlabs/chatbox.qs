@@ -470,6 +470,7 @@
     background: rgb(0 0 0 / 6%);
 }
 
+/* Safari would let the scrollbar cover what is below: see code-blocks.js. */
 .bodyMarkdown pre {
     margin: 0 0 0.4em;
     padding: 6px 8px;

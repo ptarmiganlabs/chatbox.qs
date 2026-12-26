@@ -1376,3 +1376,29 @@ _Guard: `test/component/sense-download.test.jsx`, with nebula itself instead of 
 `test/unit/pictures-in-sight.test.js`; `test/unit/chat-renderer.test.js`, "has drawn a snapshot when it returns, for Sense
 to take its picture". jsdom loads no pictures. After a change, download an object with two large photos from Qlik Sense,
 as an image and as a PDF._
+
+## 74. Safari places everything around a scrollbar before it knows that there is one
+
+A line of code that is too long for its message gets a scrollbar of its own. In Safari the bar covered what was below the
+code: half a line of text, or the time and the **Details** link. When the object became so wide that the code fitted, a gap
+could stay where the bar had been. Both went away once anything had the message laid out again, so they looked like chance.
+
+With `overflow-x: auto`, a browser finds out in the layout whether a block needs a scrollbar. Inside a flex box or a grid,
+Safari puts that off until everything in it has its place. Then it adds or removes the bar, lays out the block alone, and
+does not look at what is around it again. Every message is in several flex boxes. In Chrome the bar is part of the layout.
+
+**Rule:** a scrollbar that takes height has to be asked for in the style. `src/ui/code-blocks.js` looks which blocks have a
+line that is too long, and gives them `overflow-x: scroll`. Safari counts that bar from the start.
+
+- **`auto` keeps a bar that is there until after the layout.** So a block that no longer needs one is laid out with `hidden`
+  first, and goes back to `auto` after that.
+- **It must not stay `hidden`.** The observer tells when a block has another size, not when the text in it becomes wider, as
+  it does when a reader widens the space between the letters. The end of such a line would be out of reach.
+- **It takes a scrollbar that takes up room.** In Qlik Sense they all do, because its stylesheet gives them a size.
+- **`scrollbar-gutter` in Safari keeps free what the system's own scrollbar takes,** 17 pixels here, also where the page
+  has given its scrollbars 14. So the lines between the headers of conversations that scroll together can be up to
+  2.5 pixels off there. That is left as it is.
+
+_Guard: `test/unit/code-blocks.test.js`, on a stand-in for a page that is laid out as Safari does it, and "a code block" in
+`test/component/bubble-body.test.jsx`. jsdom lays nothing out. After a change, look at a long line of code in Safari's own
+engine, with text below it: when it is drawn, after the object has become wider and narrower, and with another text._

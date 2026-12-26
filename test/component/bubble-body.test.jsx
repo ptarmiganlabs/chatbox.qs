@@ -4,8 +4,11 @@ import { render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import BubbleBody from '../../src/ui/BubbleBody';
 import { pictureAddresses } from '../../src/highlight/markdown-projection';
+import { keepScrollbarClear } from '../../src/ui/code-blocks';
 import { applyCss, objectCss } from '../helpers/stylesheet';
 import { layOutTables } from '../helpers/table-layout';
+
+vi.mock('../../src/ui/code-blocks', { spy: true });
 
 describe('BubbleBody plain text', () => {
     it('renders text as text', () => {
@@ -180,6 +183,42 @@ describe('BubbleBody markdown', () => {
             for (const cell of container.querySelectorAll('th, td')) {
                 expect(cell).toHaveStyle({ fontSize: '9px' });
             }
+        });
+    });
+
+    describe('a code block', () => {
+        const CODE = '```sql\nSELECT * FROM orders\n```';
+
+        afterEach(() => vi.mocked(keepScrollbarClear).mockReset());
+
+        it('has its scrollbar kept clear of the time below, and looked at again with other code', () => {
+            const stop = vi.fn();
+            vi.mocked(keepScrollbarClear).mockReturnValue(stop);
+            const { container, rerender, unmount } = render(
+                <BubbleBody body={CODE} format="markdown" />
+            );
+            const block = container.querySelector('pre');
+            expect(block).toHaveTextContent('SELECT * FROM orders');
+            expect(vi.mocked(keepScrollbarClear).mock.calls).toEqual([[block]]);
+            // It can be as large as before with a longer line in it, so its size would not tell.
+            rerender(<BubbleBody body={CODE.replace('*', 'id')} format="markdown" />);
+            expect(stop).toHaveBeenCalledTimes(1);
+            expect(vi.mocked(keepScrollbarClear).mock.calls).toEqual([[block], [block]]);
+            unmount();
+            expect(stop).toHaveBeenCalledTimes(2);
+        });
+
+        it('is left alone in an export, which has no scrollbars', () => {
+            const frame = document.body.appendChild(document.createElement('iframe'));
+            render(
+                createPortal(
+                    <BubbleBody body={CODE} format="markdown" />,
+                    frame.contentDocument.body
+                )
+            );
+            expect(frame.contentDocument.querySelector('pre')).toBeTruthy();
+            expect(keepScrollbarClear).not.toHaveBeenCalled();
+            frame.remove();
         });
     });
 
