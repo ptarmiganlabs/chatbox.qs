@@ -435,7 +435,8 @@ A panel that was never typed into has no `chatbox.attrs` at all: not when its se
 other settings are saved through the panel.
 
 **Rule:** only a bag with no value in it, not even `''`, is a panel never filled in (`isBagUnset` in
-`src/qix/sync-attrs.js`). A bag of blanks is a panel that was emptied, and its blanks are written.
+`src/qix/sync-attrs.js`). A bag of blanks is a panel that was emptied, and its blanks are written. A cleared
+timestamp takes its sort with it (entry 37).
 _Guard: `test/unit/sync-attrs.test.js`._
 
 ## 35. Qlik's true is -1
@@ -467,13 +468,23 @@ which is time order only while ids rise with time. On a 0.4.0 server whose ids d
 Feb 3, Feb 5, Feb 3 from the top, and "the newest 1,000" were only the highest ids. Test data numbered in
 time order never shows it: on the lab, ChatBig's ids rise with its timestamps for all 12,000 rows.
 
+The sort then outlived its timestamp. Without a timestamp the sync left the sort alone, since it may have
+been set outside the panel, so clearing the field kept the messages in the order of an expression that no
+setting showed any more. And in a session that had sorted the object itself, saving another sort changed
+nothing on screen: a soft patch lies over the saved value until the session ends, whatever is saved under it.
+
 **Rule:** with a timestamp expression on the message id, the message id sorts by it, earliest first, in one
 criteria entry with the numeric sort, where the engine applies the expression first and the id only breaks
 ties (checked on the engine). The engine sorts, so the message limit keeps the newest messages, not the
 highest ids; a sort in the browser could only reorder rows the limit had already chosen. In edit mode
 `syncAttributeExpressions` saves the sort. Elsewhere `createTimeOrder` in `src/qix/time-order.js` applies
 it as a soft patch — session only, and allowed without edit rights, so a published app is sorted for every
-reader — once per object, before any row is read, and never in a snapshot. _Guard:
+reader — once per object, before any row is read, and never in a snapshot.
+
+When the timestamp goes, the sort goes back to the id's number: where the dimension still carries the
+timestamp it sorts by, and where the panel's field was cleared (entry 34) and the sort is of the kind the sync
+saves, which is what earlier builds left behind. Any other sort is left alone. Where the layout has
+`qHasSoftPatches`, the sync patches the sort softly as well as saving it (both checked on the engine). _Guard:
 `test/unit/time-order.test.js`, `test/unit/sync-attrs.test.js`._
 
 ## 38. One custom property was the font family and the font size at once

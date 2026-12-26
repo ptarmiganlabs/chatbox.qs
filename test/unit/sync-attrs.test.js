@@ -7,7 +7,7 @@ import {
     syncAttributeExpressions,
 } from '../../src/qix/sync-attrs';
 import { ATTR_ORDER } from '../../src/ext/metadata-section';
-import { timeSortCriteria } from '../../src/qix/time-order';
+import { messageIdSortCriteria, timeSortCriteria } from '../../src/qix/time-order';
 
 /** A layout, which the roles are resolved from. */
 const layout = (dims = [{ cId: 'd_msgid' }, { cId: 'd_author' }], chatbox = {}) => ({
@@ -412,6 +412,99 @@ describe('syncAttributeExpressions — time order', () => {
         );
         // Left alone means no patch for that path at all: the numeric sort stands untouched.
         expect(savedSort(model)).toBeUndefined();
+    });
+
+    /** A message id as the engine returns it, sorted by an expression, with these attribute expressions. */
+    const sortedBy = (expression, attrs = {}) => ({
+        qDef: {
+            cId: 'd_msgid',
+            qSortCriterias: [{ ...timeSortCriteria(expression)[0], qSortByAscii: 0 }],
+        },
+        qAttributeExpressions: buildAttributeExpressions(attrs),
+    });
+
+    it('goes back to the order of the Message ID when the timestamp is cleared', async () => {
+        // Regression, seen on Qlik Sense May 2026 (#89): the sort stayed, so the messages kept the order of an
+        // expression that was in no setting any more.
+        const model = mkModel([sortedBy('Num(Min(SentAt))', { ts: 'Num(Min(SentAt))' })], {
+            ts: '',
+        });
+        expect(await syncAttributeExpressions({ model, layout: layout(), canEdit: true })).toBe(
+            true
+        );
+        // The same sort as a new message id gets, and in the same write as the expression that goes.
+        expect(model.applyPatches).toHaveBeenCalledTimes(1);
+        expect(written(model)).toEqual([]);
+        expect(savedSort(model)).toEqual(messageIdSortCriteria());
+    });
+
+    it.each([
+        ['cleared', { ts: '', badge: 'Only(ThreadId)' }],
+        ['holding only blanks', { ts: ' ', badge: 'Only(ThreadId)' }],
+        [
+            'holding an empty formula',
+            { ts: { qStringExpression: { qExpr: '' } }, badge: 'Only(ThreadId)' },
+        ],
+    ])('takes away the sort an earlier build left behind, with the field %s', async (_, attrs) => {
+        const model = mkModel([sortedBy('Num(Min(SentAt))', { badge: 'Only(ThreadId)' })], attrs);
+        expect(await syncAttributeExpressions({ model, layout: layout(), canEdit: true })).toBe(
+            true
+        );
+        expect(written(model)).toBeUndefined();
+        expect(savedSort(model)).toEqual(messageIdSortCriteria());
+    });
+
+    it('takes the sort away with a timestamp from outside the panel that the panel’s fields replace', async () => {
+        const model = mkModel([sortedBy('Num(Min(SentAt))', { ts: 'Num(Min(SentAt))' })], {
+            badge: 'Only(ThreadId)',
+        });
+        await syncAttributeExpressions({ model, layout: layout(), canEdit: true });
+        expect(written(model).map((entry) => entry.id)).toEqual(['badge']);
+        expect(savedSort(model)).toEqual(messageIdSortCriteria());
+    });
+
+    it.each([
+        ['no panel values', undefined],
+        ['a panel whose timestamp was never filled in', { badge: 'Only(ThreadId)' }],
+    ])('leaves a sort set outside the panel alone: %s', async (_, attrs) => {
+        const model = mkModel([sortedBy('Min(Sequence)', { badge: 'Only(ThreadId)' })], attrs);
+        expect(await syncAttributeExpressions({ model, layout: layout(), canEdit: true })).toBe(
+            false
+        );
+        expect(model.applyPatches).not.toHaveBeenCalled();
+    });
+
+    it('sorts this session anew as well, where a sort of its own lies over the saved one', async () => {
+        // Seen on the engine: a soft patch hides what is saved under it until the session ends, so the
+        // messages stayed in the order of the timestamp that had just been cleared.
+        const cleared = () =>
+            mkModel([sortedBy('Num(Min(SentAt))', { ts: 'Num(Min(SentAt))' })], { ts: '' });
+        const patched = { ...layout(), qHasSoftPatches: true };
+
+        const model = cleared();
+        await syncAttributeExpressions({ model, layout: patched, canEdit: true });
+        expect(model.applyPatches.mock.calls.map(([, soft]) => soft)).toEqual([false, true]);
+        const [[, sort], [again, ...others]] = model.applyPatches.mock.calls.map(([p]) => p);
+        expect(again).toEqual(sort);
+        expect(others).toEqual([]);
+
+        // Not where nothing lies over it, nor where the sort stays as it was.
+        const plain = cleared();
+        await syncAttributeExpressions({ model: plain, layout: layout(), canEdit: true });
+        expect(plain.applyPatches).toHaveBeenCalledTimes(1);
+        const badge = mkModel([sortedBy('A', { ts: 'A' })], { ts: 'A', badge: 'Only(ThreadId)' });
+        await syncAttributeExpressions({ model: badge, layout: patched, canEdit: true });
+        expect(badge.applyPatches.mock.calls.map(([, soft]) => soft)).toEqual([false]);
+    });
+
+    it('writes nothing more once the sort is gone', async () => {
+        // As the engine returns the criteria: every field of it, or only those that aren't the default.
+        for (const sort of [[{ qSortByNumeric: 1, qSortByAscii: 0 }], [{ qSortByNumeric: 1 }]]) {
+            const model = mkModel([{ qDef: { cId: 'd_msgid', qSortCriterias: sort } }], { ts: '' });
+            expect(await syncAttributeExpressions({ model, layout: layout(), canEdit: true })).toBe(
+                false
+            );
+        }
     });
 });
 

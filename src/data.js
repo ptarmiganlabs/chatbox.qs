@@ -23,6 +23,7 @@ import {
     dimensionRoleOrder,
     resolveRoles,
 } from './qix/column-map';
+import { messageIdSortCriteria } from './qix/time-order';
 
 /**
  * Pick the role cId a newly added column should carry.
@@ -225,9 +226,8 @@ export default {
                     // the wrong dimension the moment anything shifts the slots —
                     // which a placeholder column silently did.
                     if (cId === DEFAULT_CIDS[ROLES.MESSAGE_ID]) {
-                        // Sorted numerically by default; the property panel can
-                        // switch this to an expression over a timestamp field.
-                        dimension.qDef.qSortCriterias = [{ qSortByNumeric: 1, qSortByAscii: 0 }];
+                        // By number, until a timestamp is set in the property panel.
+                        dimension.qDef.qSortCriterias = messageIdSortCriteria();
                         dimension.qAttributeExpressions = [];
                     } else {
                         dimension.qDef.qSortCriterias = [{ qSortByAscii: 1 }];

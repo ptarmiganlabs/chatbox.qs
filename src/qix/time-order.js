@@ -12,13 +12,23 @@
  * follow time; a sort in the browser could only reorder the rows the limit had already chosen.
  *
  * Two writers, never both at once. In edit mode, `syncAttributeExpressions` saves the sort with the
- * metadata. Anywhere else, {@link createTimeOrder} applies it as a soft patch — for this session only, and
- * allowed without edit rights — so a published app that nobody edits is in time order for every reader.
+ * metadata, and takes it away again when the timestamp is cleared. Anywhere else, {@link createTimeOrder}
+ * applies it as a soft patch — for this session only, and allowed without edit rights — so a published app
+ * that nobody edits is in time order for every reader.
  * A snapshot is never patched: its layout was taken from a session that already had the sort.
  */
 import logger from '../util/logger';
 import { ROLES, conversationModelOf, resolveRoles } from './column-map';
 import { ATTR_IDS } from './attr-map';
+
+/**
+ * Build the sort a message id has until a timestamp is set, and goes back to when it is cleared: by number.
+ *
+ * @returns {object[]} The dimension's `qSortCriterias`.
+ */
+export function messageIdSortCriteria() {
+    return [{ qSortByNumeric: 1, qSortByAscii: 0 }];
+}
 
 /** Separator for memo signatures. It cannot occur in engine text. */
 const SEP = String.fromCharCode(0);
@@ -49,6 +59,17 @@ export function timeSortCriteria(expression) {
 }
 
 /**
+ * Read the expression a sort goes by.
+ *
+ * @param {object} [criteria] - One entry of a dimension's `qSortCriterias`.
+ * @returns {string} The expression, trimmed; '' when there is none.
+ */
+function sortExpressionOf(criteria) {
+    const qv = criteria?.qExpression?.qv;
+    return typeof qv === 'string' ? qv.trim() : '';
+}
+
+/**
  * Report whether a dimension already sorts by a timestamp expression, earliest first.
  *
  * Saved properties give every field of the criteria; a soft patch shows only the ones it set. Both are
@@ -60,8 +81,26 @@ export function timeSortCriteria(expression) {
  */
 export function isSortedBy(dimension, expression) {
     const criteria = dimension?.qDef?.qSortCriterias?.[0];
-    const qv = typeof criteria?.qExpression?.qv === 'string' ? criteria.qExpression.qv.trim() : '';
-    return Boolean(expression) && criteria?.qSortByExpression === 1 && qv === expression;
+    return (
+        Boolean(expression) &&
+        criteria?.qSortByExpression === 1 &&
+        sortExpressionOf(criteria) === expression
+    );
+}
+
+/**
+ * Report whether a dimension's sort is of the kind {@link timeSortCriteria} builds, by any expression.
+ *
+ * @param {object} [dimension] - An NxDimension, from saved or effective properties.
+ * @returns {boolean} True when it sorts by an expression, lowest first, and then by number.
+ */
+export function isTimeSort(dimension) {
+    const criterias = dimension?.qDef?.qSortCriterias ?? [];
+    return (
+        criterias.length === 1 &&
+        criterias[0]?.qSortByNumeric === 1 &&
+        isSortedBy(dimension, sortExpressionOf(criterias[0]))
+    );
 }
 
 /**
