@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog, { isSelectable } from '../../src/ui/ChatLog';
 import { ZONE_NAMES, inTimeZone } from '../helpers/time-zones';
@@ -366,6 +367,96 @@ describe('ChatLog keyboard navigation', () => {
     it('announces how many messages the list holds', () => {
         renderList(<ChatLog conversation={conversation(five)} settings={{}} keyboard={active} />);
         expect(screen.getByLabelText('Conversation, 5 messages')).toBeInTheDocument();
+    });
+});
+
+describe('ChatLog keys on the controls inside a message', () => {
+    // The browser presses a focused button with Enter and Space, and opens a focused link with Enter, but
+    // only while nobody prevents it. user-event does as the browser does; fireEvent would not.
+    const active = { enabled: true, active: true, blur: () => {} };
+    const two = [
+        message({
+            id: '1',
+            key: 'k1',
+            body: 'It is in [the log](https://example.com/log).',
+            bodyFormat: 'markdown',
+        }),
+        message({ id: '2', key: 'k2', body: 'Thanks' }),
+    ];
+    const details = () => screen.queryByLabelText('Message details');
+    const KEYS = [
+        ['Enter', '{Enter}'],
+        ['Space', ' '],
+    ];
+
+    /** Wait until a message has focus, which follows an arrow key on the next frame. */
+    const messageFocused = (container, index) =>
+        waitFor(() =>
+            expect(container.querySelector(`[data-message-index="${index}"]`)).toHaveFocus()
+        );
+
+    /** Render the conversation, go to its first message with the arrow key, then to a control in it. */
+    async function onControl(role, name, props = {}) {
+        const user = userEvent.setup();
+        const { container } = renderList(
+            <ChatLog
+                conversation={conversation(two)}
+                settings={{ dateSeparators: false }}
+                rect={{ width: 900, height: 600 }}
+                keyboard={active}
+                {...props}
+            />
+        );
+        fireEvent.keyDown(container.querySelector('[role="list"]'), { key: 'ArrowDown' });
+        await messageFocused(container, 0);
+        const control = screen.getAllByRole(role, { name })[0];
+        act(() => control.focus());
+        return { container, user, control };
+    }
+
+    it.each(KEYS)('copies the message with %s on its copy button', async (_, key) => {
+        const onCopyMessage = vi.fn();
+        const { user } = await onControl('button', 'Copy this message', { onCopyMessage });
+        await user.keyboard(key);
+        expect(onCopyMessage).toHaveBeenCalledTimes(1);
+        expect(onCopyMessage).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+        expect(details()).toBeNull();
+    });
+
+    it.each(KEYS)('opens the details with %s on Details, and closes them again', async (_, key) => {
+        const { user } = await onControl('button', 'Details');
+        // Answered by the button and the list both, one press would open and close them.
+        await user.keyboard(key);
+        expect(details()).toBeInTheDocument();
+        await user.keyboard(key);
+        expect(details()).toBeNull();
+    });
+
+    it('opens a link in the text with Enter, and the details with Space, which no link answers', async () => {
+        const { user, control } = await onControl('link', 'the log');
+        const opened = vi.fn((event) => event.preventDefault());
+        control.addEventListener('click', opened);
+        await user.keyboard('{Enter}');
+        expect(opened).toHaveBeenCalledTimes(1);
+        expect(details()).toBeNull();
+
+        await user.keyboard(' ');
+        expect(opened).toHaveBeenCalledTimes(1);
+        expect(details()).toBeInTheDocument();
+    });
+
+    it('still moves on, and still closes the details, from a control', async () => {
+        const { user, container } = await onControl('button', 'Copy this message', {
+            onCopyMessage: vi.fn(),
+        });
+        await user.keyboard('{ArrowDown}');
+        await messageFocused(container, 1);
+
+        act(() => screen.getAllByRole('button', { name: 'Details' })[1].focus());
+        await user.keyboard('{Enter}');
+        expect(details()).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+        expect(details()).toBeNull();
     });
 });
 

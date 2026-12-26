@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 // Virtuoso cannot scroll in jsdom: its handle is spied on, and a scroll reports itself done at once.
 const virtuoso = vi.hoisted(() => ({ scrollIntoView: vi.fn(), scrollToIndex: vi.fn() }));
@@ -183,6 +184,17 @@ describe('ChatLog stepping through highlights', () => {
         expect(screen.queryByLabelText('Message details')).not.toBeInTheDocument();
 
         fireEvent.keyDown(list, { key: ' ' });
+        expect(screen.getByLabelText('Message details')).toBeInTheDocument();
+    });
+
+    it('opens details with Enter on Details, and selects nothing, with a highlight stepped to', async () => {
+        const user = userEvent.setup();
+        const props = highlights();
+        const { list } = renderLog({ highlights: props });
+        fireEvent.keyDown(list, { key: 'ArrowDown', altKey: true });
+        act(() => screen.getAllByRole('button', { name: 'Details' })[0].focus());
+        await user.keyboard('{Enter}');
+        expect(props.onSelectValues).not.toHaveBeenCalled();
         expect(screen.getByLabelText('Message details')).toBeInTheDocument();
     });
 

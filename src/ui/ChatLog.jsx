@@ -21,6 +21,7 @@ import {
     keywordStepDirection,
     laneFocusIndex,
     nextFocusIndex,
+    pressesControl,
     stepDirection,
 } from './keyboard';
 import { readPlaceSnapshot, readSnapshot, shouldRenderAll } from './snapshot';
@@ -769,6 +770,8 @@ export function ChatLog({
 
         const action = keyAction(event.key);
         if (action === 'activate' && focusIndex >= 0) {
+            // The copy button, Details and a link in the text answer these keys themselves.
+            if (pressesControl(event)) return;
             event.preventDefault();
             // Enter on a message holding the highlight stepped to selects its value; otherwise, and
             // with Space, it opens the details as it always has.

@@ -76,6 +76,23 @@ export function keyAction(key) {
 }
 
 /**
+ * Tell whether a key press is for the control it was made on, such as a message's copy button.
+ *
+ * The list answers Enter and Space for the message that has focus. The browser presses a focused button
+ * with the same keys, and opens a focused link with Enter, but only while nobody prevents it: a list that
+ * answers them wherever they are pressed leaves the controls inside its messages dead. No link answers
+ * Space, so on a link that key still means the message.
+ *
+ * @param {object} event - The keyboard event: `key`, and `target`, the element that has focus.
+ * @returns {boolean} True when the list leaves the key to the control.
+ */
+export function pressesControl(event) {
+    const { key, target } = event;
+    if (target?.matches?.('button')) return keyAction(key) === 'activate';
+    return key === 'Enter' && Boolean(target?.matches?.('a[href]'));
+}
+
+/**
  * Resolve a key press to a step through the highlights or the search matches.
  *
  * F3 and Shift+F3, and Ctrl+G and Ctrl+Shift+G (Cmd on a Mac), as browsers step through what their
