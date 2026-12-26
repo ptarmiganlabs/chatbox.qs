@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.4](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.3...chatbox-qs-v1.2.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* Qlik Sense's own exports have the pictures in messages ([e50bf78](https://github.com/ptarmiganlabs/chatbox.qs/commit/e50bf787af05c60bd3219ea80e5eb1bc695131bf))
+* tables no longer hold up a conversation that is drawn in full ([3756c59](https://github.com/ptarmiganlabs/chatbox.qs/commit/3756c59735873c1344751497af942420f6477aed))
+
+
+### Documentation
+
+* why Qlik Sense's own exports missed what came late ([d1a1036](https://github.com/ptarmiganlabs/chatbox.qs/commit/d1a10367bbec6ca02b0ee8345107000adc1e0cde))
+
 ## [1.2.3](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.2...chatbox-qs-v1.2.3) (2026-12-25)
 
 
