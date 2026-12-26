@@ -1,3 +1,14 @@
+<!--
+Not published. Goran agreed on 2026-12-26 that this one needs no page.
+Why: nobody has to do anything about it, and the change is in the release notes of 1.2.6.
+No page contradicts it: none of the four lines says how a code block looks, and none of the site's pictures shows one.
+Looked at since, with the released 1.2.6 in Qlik Sense Enterprise on Windows May 2026, in Chrome: on a sheet with 14 code
+blocks, each has one background, all lines start at the same place, and sizes and scrollbars are those of 1.2.5. Qlik Sense's
+own image and PDF of the object have changed with it.
+In the Safari app, Goran looked at that sheet while it still had 1.2.5: the scrollbars are right there. The new look of the
+blocks has not been looked at in Safari.
+-->
+
 # Code blocks have one background, and their lines start at the same place
 
 _Requires Chatbox.qs 1.2.6 or later._
