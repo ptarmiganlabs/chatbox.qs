@@ -1,3 +1,10 @@
+<!--
+Not published. Goran agreed on 2026-12-26 that this one needs no page.
+Why: nobody has to do anything about it, and there was nothing to do about it before 1.2.5 either. The change is in the
+release notes of 1.2.5.
+No page contradicts it: none of the four lines says how the lines between the headers and those between the lanes stand.
+-->
+
 # The lines between lane headers meet the lines between the lanes
 
 _Requires Chatbox.qs 1.2.5 or later._
