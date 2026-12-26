@@ -186,6 +186,7 @@ function orderHint({ order }) {
  *     It sits under the highlight summary rather than in its place: the two are wanted together,
  *     since a keyword selected is exactly when a reader asks why the other messages are there.
  * @param {Array<object>} [props.entries] - The legend's entries; none hides the legend.
+ * @param {boolean} [props.tabbable] - Whether anything in the object may have a tab stop.
  * @param {?object} [props.picking] - How chips select a category; null while they do not.
  * @param {?object} [props.find] - The find box: `query`, `inputRef`, `tabbable`, `counter`, `canStep`,
  *     `onChange(query)`, `onKeyDown(event)` and `onStep(direction)`; null to leave it out.
@@ -202,6 +203,7 @@ export function ConversationBar({
     info = null,
     widened = null,
     entries = [],
+    tabbable = true,
     picking = null,
     find = null,
     keywords = null,
@@ -394,6 +396,8 @@ export function ConversationBar({
                     className={styles.legend}
                     role={picking ? 'group' : 'list'}
                     aria-label="Categories"
+                    // A tall one scrolls, and Chrome makes a tab stop of what scrolls.
+                    tabIndex={tabbable ? undefined : -1}
                 >
                     {entries.map((entry) => (
                         <LegendChip key={entryKey(entry)} entry={entry} picking={picking} />

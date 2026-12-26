@@ -191,7 +191,7 @@ describe('ChatLog stepping through highlights', () => {
         const user = userEvent.setup();
         const props = highlights();
         const { list } = renderLog({ highlights: props });
-        fireEvent.keyDown(list, { key: 'ArrowDown', altKey: true });
+        await act(async () => fireEvent.keyDown(list, { key: 'ArrowDown', altKey: true }));
         act(() => screen.getAllByRole('button', { name: 'Details' })[0].focus());
         await user.keyboard('{Enter}');
         expect(props.onSelectValues).not.toHaveBeenCalled();

@@ -123,6 +123,23 @@ describe('ChatLog with highlights', () => {
         expect(chips[2]).toHaveAttribute('data-empty', 'true');
     });
 
+    it('has a legend that takes no tab stop until Sense hands the keyboard over', () => {
+        // A long one scrolls, and Chrome makes a tab stop of what scrolls unless it says it is none.
+        const ui = (active) => (
+            <ChatLog
+                conversation={conversation(MESSAGES)}
+                settings={settings}
+                highlights={highlightsFor(values)}
+                keyboard={{ enabled: true, active }}
+            />
+        );
+        const { rerender } = renderList(ui(false));
+        const legend = screen.getByRole('list', { name: 'Categories' });
+        expect(legend).toHaveAttribute('tabindex', '-1');
+        rerender(ui(true));
+        expect(legend).not.toHaveAttribute('tabindex');
+    });
+
     it('counts the highlights beside an empty summary when the summary is switched off', () => {
         renderList(
             <ChatLog

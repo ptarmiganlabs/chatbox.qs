@@ -83,12 +83,16 @@ export function keyAction(key) {
  * answers them wherever they are pressed leaves the controls inside its messages dead. No link answers
  * Space, so on a link that key still means the message.
  *
+ * Code that is too wide has focus of its own only to be scrolled with the left and right arrows. In a list
+ * with conversations side by side, those would go to another one.
+ *
  * @param {object} event - The keyboard event: `key`, and `target`, the element that has focus.
  * @returns {boolean} True when the list leaves the key to the control.
  */
 export function pressesControl(event) {
     const { key, target } = event;
     if (target?.matches?.('button')) return keyAction(key) === 'activate';
+    if (target?.matches?.('pre')) return key === 'ArrowLeft' || key === 'ArrowRight';
     return key === 'Enter' && Boolean(target?.matches?.('a[href]'));
 }
 

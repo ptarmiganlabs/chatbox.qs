@@ -143,6 +143,26 @@ describe('keepScrollbarClear', () => {
         expect(page.frames).toHaveLength(1);
     });
 
+    it('says whether a block scrolls, as often as it looks', () => {
+        const [query, short] = [page.add(900, 300), page.add(200, 300)];
+        const [told, toldShort] = [vi.fn(), vi.fn()];
+        const stop = keepScrollbarClear(query.block, told);
+        keepScrollbarClear(short.block, toldShort);
+        page.resized(query, short);
+        page.nextFrame();
+        expect(told.mock.calls).toEqual([[true]]);
+        expect(toldShort.mock.calls).toEqual([[false]]);
+        query.room = 1200;
+        page.resized(query);
+        page.nextFrame();
+        expect(told).toHaveBeenLastCalledWith(false);
+        page.resized(query);
+        stop();
+        page.nextFrame();
+        expect(told).toHaveBeenCalledTimes(2);
+        expect(toldShort).toHaveBeenCalledTimes(1);
+    });
+
     it('stops when the message goes', () => {
         const query = page.add(900, 300);
         const stop = keepScrollbarClear(query.block);

@@ -102,6 +102,8 @@ function PageButton({ ref, direction, count, tabbable, onClick }) {
  *   `readPlaceSnapshot`.
  * @param {boolean} [props.busy] - Whether newer messages are loading.
  * @param {?string} [props.caption] - The line above the lanes, from `laneCaption`.
+ * @param {number} [props.tabStop] - The board index of the message with the object's tab stop, while it is not
+ *   drawn: its list takes the stop instead. -1 otherwise.
  * @param {Function} [props.onKeyDown] - Keyboard handler for the lists.
  * @param {function(number): void} [props.onRange] - Called with the board index of the first message a
  *   lane draws, as it changes.
@@ -127,6 +129,7 @@ export function LaneBoard({
     caption = null,
     picking = null,
     paging = null,
+    tabStop = -1,
     onKeyDown,
     onRange,
     renderRuler,
@@ -452,6 +455,7 @@ export function LaneBoard({
                         places={places}
                         label={`Conversations side by side, ${counted(board.messages.length, 'message', 'messages')}`}
                         busy={busy}
+                        tabStop={tabStop}
                         onKeyDown={onKeyDown}
                         onRange={onRange}
                         context={{ lane: 'linked' }}
@@ -504,6 +508,7 @@ export function LaneBoard({
                                     places={places}
                                     label={`${lane.label}, ${counted(lane.count, 'message', 'messages')}`}
                                     busy={busy}
+                                    tabStop={tabStop}
                                     onKeyDown={onKeyDown}
                                     onRange={onRange}
                                     context={{ lane: lane.key }}

@@ -194,15 +194,26 @@ function DetailBody({ message, messages, index, showParticipant, quote = null })
  * Render the detail view in the presentation the space allows.
  *
  * @param {object} props - Component props.
+ * @param {Function} [props.ref] - Receives the element the detail is in.
  * @param {object} props.message - The message to show.
  * @param {object[]} props.messages - The whole conversation.
  * @param {number} props.index - Index of the message being shown.
  * @param {string} props.mode - 'inline' | 'overlay' | 'pane'.
+ * @param {boolean} [props.tabbable] - Whether its close button takes a tab stop.
  * @param {Function} props.onClose - Called to dismiss the detail.
  * @param {?object} [props.quote] - Marks for the quoted body: `highlights` and `describe`.
  * @returns {object} The rendered detail view.
  */
-export function DetailReveal({ message, messages, index, mode, onClose, quote = null }) {
+export function DetailReveal({
+    ref,
+    message,
+    messages,
+    index,
+    mode,
+    tabbable = true,
+    onClose,
+    quote = null,
+}) {
     const title = message.author?.label || 'Message';
 
     const header = (
@@ -211,6 +222,7 @@ export function DetailReveal({ message, messages, index, mode, onClose, quote = 
             <button
                 type="button"
                 className={styles.detailClose}
+                tabIndex={tabbable ? 0 : -1}
                 onClick={onClose}
                 aria-label="Close details"
             >
@@ -232,9 +244,14 @@ export function DetailReveal({ message, messages, index, mode, onClose, quote = 
     if (mode === 'inline') {
         // No header chrome: the bubble it expands from is its own label.
         return (
-            <div className={styles.detailInline}>
+            <div ref={ref} className={styles.detailInline}>
                 {body}
-                <button type="button" className={styles.detailInlineClose} onClick={onClose}>
+                <button
+                    type="button"
+                    className={styles.detailInlineClose}
+                    tabIndex={tabbable ? 0 : -1}
+                    onClick={onClose}
+                >
                     Close
                 </button>
             </div>
@@ -243,8 +260,12 @@ export function DetailReveal({ message, messages, index, mode, onClose, quote = 
 
     return (
         <aside
+            ref={ref}
             className={mode === 'pane' ? styles.detailPane : styles.detailOverlay}
             aria-label="Message details"
+            // It scrolls, and a browser may make a tab stop of anything that does. The keys scroll it from
+            // its close button, which is one.
+            tabIndex={-1}
         >
             {header}
             {body}

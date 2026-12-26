@@ -114,16 +114,48 @@
     visibility: hidden;
 }
 
-/* Roving focus needs a visible ring of its own: the row is reachable by arrow
-   key, where the browser's own :focus-visible heuristics do not always fire. */
-.bubbleFocused {
-    outline: 2px solid var(--cqs-accent, #4477aa);
-    outline-offset: 2px;
-}
-
 .bubbleOpen {
     outline: 2px solid var(--cqs-accent, #4477aa);
     outline-offset: 1px;
+}
+
+/* The ring of what has the keyboard, in the conversation and in the details. The Sense client takes the outline of
+   whatever has the focus on a sheet away, and only a rule heavier than its own brings one back: hence the .root
+   (GOTCHAS 75). When :focus-visible holds is each browser's own choice, so a message that a key took the reader to
+   has a class as well. */
+.root .bubble:focus-visible,
+.root .bubbleFocused:focus,
+.root .body a:focus-visible,
+.root .body pre:focus-visible,
+.root .detailsLink:focus-visible,
+.root .detailClose:focus-visible,
+.root .detailInlineClose:focus-visible {
+    outline: 2px solid var(--cqs-focus, #3f8ab3);
+    outline-offset: 1px;
+}
+
+/* The list has the focus while the message with the keyboard is out of sight. Its ring is laid over it: the day
+   headings, which stay at the top, would cover an outline. On the way to a message far away the list has the
+   focus for a moment too, and shows nothing then. */
+.root .list:not(.listScroll):focus-visible {
+    position: relative;
+    outline: none;
+}
+
+.list:not(.listScroll):focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 2px solid var(--cqs-focus, #3f8ab3);
+    pointer-events: none;
+    animation: ringLater 150ms step-end;
+}
+
+@keyframes ringLater {
+    from {
+        visibility: hidden;
+    }
 }
 
 .detailsLink {

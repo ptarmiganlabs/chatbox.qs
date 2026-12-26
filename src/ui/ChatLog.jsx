@@ -1,9 +1,10 @@
 /**
  * The conversation view: the bar, banners and details around the messages, and everything that finds
- * its way through them — search, stepping, the ruler, keyboard focus.
+ * its way through them — search, stepping, the ruler, the keys.
  *
  * The scrolling list itself, and keeping the reader's place in it, is src/ui/ConversationList.jsx; this
- * view reaches it through the list's handle, by message index.
+ * view reaches it through the list's handle, by message index. Which message has the keyboard, and
+ * keeping the browser's focus with it, is src/ui/roving-focus.js.
  *
  * `role="list"` rather than `role="log"`: a Qlik chart re-renders wholesale on
  * every selection change, and a polite live region would announce the entire
@@ -51,7 +52,8 @@ import ConversationList from './ConversationList';
 import LaneBoard, { laneCaption } from './LaneBoard';
 import { lanePlace } from '../chat/lanes';
 import { readOrder } from '../chat/order';
-import { NO_FOCUS, bubbleKey, resolveFocusIndex } from './reader-place';
+import { bubbleKey } from './reader-place';
+import { messageIndexOf, useRovingFocus } from './roving-focus';
 
 export { bubbleKey, messageAtTop, returnIndex } from './reader-place';
 
@@ -270,69 +272,13 @@ export function ChatLog({
         onViewState?.({ firstVisibleIndex: bodyRef.current?.firstVisibleIndex() ?? 0, openId });
     }, [onViewState, openId]);
 
-    // Roving tabindex: exactly one message is tabbable at a time, so the whole
-    // conversation costs the sheet a single tab stop instead of one per message.
-    // Focus is held by the message, not only its index: a selection or lanes that
-    // change move a message to another index (see resolveFocusIndex).
-    const [focus, setFocus] = useState(NO_FOCUS);
     // A flip starts the list again at its top, at the first message in the new order. Kept where it
     // was, the reader would stay at the message they were reading, now at the far end: a reader at the
     // top of Oldest first who asks for Newest first would be shown the oldest messages, at the bottom.
     const orderKey = readOrder(settings.order);
-    // So the tab stop starts again there too. Left on the message that had it, it would sit at the far
-    // end, where the new list has not drawn it and nothing could be tabbed to; or, where it is drawn,
-    // take focus from the button that was just pressed.
-    const [focusOrder, setFocusOrder] = useState(orderKey);
-    const flipped = focusOrder !== orderKey;
-    if (flipped) {
-        setFocusOrder(orderKey);
-        setFocus(NO_FOCUS);
-    }
-    const focusIndex = flipped ? -1 : resolveFocusIndex(focus, messages);
     const tabbable = canReceiveTabStop(keyboard);
-    // Set when a step has already scrolled to the message focus moves to.
-    const revealedRef = useRef(false);
-    // Focus follows a message the new messages moved without scrolling to it: the
-    // list keeps the reader's place (GOTCHAS 28), and the message is focused again
-    // only where it is drawn.
-    if (focusIndex >= 0 && focusIndex !== focus.index) revealedRef.current = true;
-
-    /**
-     * Put focus on a message, or on none.
-     *
-     * @param {number} index - The message's index, or -1 for none.
-     * @returns {void}
-     */
-    const focusAt = (index) => {
-        setFocus(
-            index >= 0 && index < messages.length
-                ? { key: bubbleKey(messages[index]), index }
-                : NO_FOCUS
-        );
-    };
-
-    // Move real DOM focus after the index changes. In a virtualized list the
-    // target may not be mounted yet, so scroll it into view first and focus on
-    // the next frame once it exists. Focus never scrolls on its own: that would
-    // undo a step's scroll to its mark, and can scroll the Sense sheet.
-    useEffect(() => {
-        if (focusIndex < 0 || !tabbable) return undefined;
-        const revealed = revealedRef.current;
-        revealedRef.current = false;
-        if (!revealed) bodyRef.current?.reveal(focusIndex);
-        const frame = requestAnimationFrame(() => {
-            const { list } = bodyRef.current?.container(focusIndex) ?? {};
-            const node = list?.querySelector(`[data-message-index="${focusIndex}"]`);
-            node?.focus?.({ preventScroll: true });
-        });
-        return () => cancelAnimationFrame(frame);
-    }, [focusIndex, tabbable]);
-
-    // Remember where a moved message is now, or that it is gone, so the next render finds it at once.
-    useEffect(() => {
-        if (focus.index === focusIndex) return;
-        setFocus(focusIndex < 0 ? NO_FOCUS : { key: focus.key, index: focusIndex });
-    }, [focus, focusIndex]);
+    const roving = useRovingFocus({ messages, board, order: orderKey, tabbable, bodyRef });
+    const focusIndex = roving.index;
 
     // One place per group — the find box and the keywords — and the group the reader stepped
     // to last, which is the one drawn as current. A place counts only while the stops it was
@@ -568,6 +514,14 @@ export function ChatLog({
     const readingIndex = () => bodyRef.current?.readingIndex() ?? 0;
 
     /**
+     * Find the message a step or a search starts from: the one with the keyboard, unless the reader has scrolled
+     * away from it, else the one they are at. A click gives a message the keyboard too.
+     *
+     * @returns {number} Its index.
+     */
+    const startIndex = () => (focusIndex >= 0 && !roving.isAway() ? focusIndex : readingIndex());
+
+    /**
      * Scroll the current mark into view once its message is drawn, unless it already is.
      *
      * @param {number} messageIndex - The message the mark is in.
@@ -608,10 +562,7 @@ export function ChatLog({
          */
         const afterScroll = () => requestAnimationFrame(() => revealMark(messageIndex));
         bodyRef.current?.reveal(messageIndex, { behavior: 'auto', done: afterScroll });
-        if (moveFocus && tabbable) {
-            revealedRef.current = true;
-            focusAt(messageIndex);
-        }
+        if (moveFocus && tabbable) roving.focusAt(messageIndex);
     };
 
     /**
@@ -626,12 +577,11 @@ export function ChatLog({
      */
     const step = (direction, fromList, kindNow, stopsNow = stopsOf[kindNow]) => {
         if (!stopsNow || stopsNow.total === 0) return false;
-        const from = focusIndex >= 0 ? focusIndex : readingIndex();
         const next = stepStop({
             stops: stopsNow,
             current: stopsNow === stopsOf[kindNow] ? placeOf(kindNow) : null,
             direction,
-            from,
+            from: startIndex(),
         });
         if (next === null) return false;
         goTo(next, stopsNow, kindNow, fromList);
@@ -645,8 +595,7 @@ export function ChatLog({
         if (settledRef.current === appliedQuery) return;
         settledRef.current = appliedQuery;
         if (!finds || finds.total === 0) return;
-        const from = focusIndex >= 0 ? focusIndex : readingIndex();
-        const next = stepStop({ stops: finds, current: null, direction: 1, from });
+        const next = stepStop({ stops: finds, current: null, direction: 1, from: startIndex() });
         if (next !== null) goTo(next, finds, STOP_KINDS.FIND, false);
     }, [appliedQuery, finds]);
 
@@ -734,6 +683,20 @@ export function ChatLog({
     }
 
     /**
+     * Go to a message with a key: give it the keyboard and bring it into view.
+     *
+     * @param {number} index - The message's index.
+     * @returns {void}
+     */
+    const moveTo = (index) => {
+        // Moving on leaves the stop the reader stepped to.
+        setCurrent(NO_PLACES);
+        setStepped(null);
+        roving.focusAt(index);
+        bodyRef.current?.reveal(index);
+    };
+
+    /**
      * Handle keyboard navigation for the whole list.
      *
      * Bound on the container rather than per row, so it keeps working while
@@ -747,9 +710,25 @@ export function ChatLog({
         // Alt and an arrow walks the keywords, which the root handles. It is not a plain arrow, and
         // moving focus on it as well would step and scroll away from the keyword in one press.
         if (keywordStepDirection(event) !== null) return;
+        // The copy button, Details, a link in the text and code that is too wide answer their own keys.
+        if (pressesControl(event)) return;
+        const activates = keyAction(event.key) === 'activate';
+
+        // The focus can be on a message the keys were not given to: clicked before Sense handed them over.
+        let from = focusIndex >= 0 ? focusIndex : messageIndexOf(event.target);
+        // A reader who has scrolled away from the message with the keyboard goes on from what is on screen,
+        // starting with the message at the top. Taken back to where they were, they would lose their place.
+        if (roving.isAway()) {
+            from = roving.topIndex();
+            if (activates || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                moveTo(from);
+                return;
+            }
+        }
 
         const moved = board
-            ? laneFocusIndex(event.key, focusIndex, board, {
+            ? laneFocusIndex(event.key, from, board, {
                   /**
                    * Find where the reader is in a lane.
                    *
@@ -758,56 +737,33 @@ export function ChatLog({
                    */
                   anchor: (lane) => bodyRef.current?.readingIndex(lane) ?? -1,
               })
-            : nextFocusIndex(event.key, focusIndex, messages.length);
+            : nextFocusIndex(event.key, from, messages.length);
         if (moved !== null) {
             event.preventDefault();
-            // Moving on leaves the stop the reader stepped to.
-            setCurrent(NO_PLACES);
-            setStepped(null);
-            focusAt(moved);
+            moveTo(moved);
             return;
         }
 
-        const action = keyAction(event.key);
-        if (action === 'activate' && focusIndex >= 0) {
-            // The copy button, Details and a link in the text answer these keys themselves.
-            if (pressesControl(event)) return;
-            event.preventDefault();
-            // Enter on a message holding the highlight stepped to selects its value; otherwise, and
-            // with Space, it opens the details as it always has.
-            if (
-                event.key === 'Enter' &&
-                currentKind === STOP_KINDS.KEYWORD &&
-                clickMode === 'select' &&
-                currentStop?.messageIndex === focusIndex
-            ) {
-                const span = keywordStops.byMessage[focusIndex].spans[currentStop.ordinal];
-                highlights.onSelectValues?.(span.values, Boolean(event.ctrlKey || event.metaKey));
-                return;
-            }
-            toggleDetail(messages[focusIndex]);
+        if (!activates || from < 0) return;
+        event.preventDefault();
+        // Enter on a message holding the highlight stepped to selects its value; otherwise, and
+        // with Space, it opens the details as it always has.
+        if (
+            event.key === 'Enter' &&
+            currentKind === STOP_KINDS.KEYWORD &&
+            clickMode === 'select' &&
+            currentStop?.messageIndex === from
+        ) {
+            const span = keywordStops.byMessage[from].spans[currentStop.ordinal];
+            highlights.onSelectValues?.(span.values, Boolean(event.ctrlKey || event.metaKey));
             return;
         }
-        if (action === 'dismiss') {
-            event.preventDefault();
-            // Escape closes the detail if one is open, then lets go of the stop stepped to; the
-            // next Escape hands focus back to Sense so the reader can carry on tabbing the sheet
-            // rather than being trapped in the conversation.
-            if (openId) {
-                closeDetail();
-            } else if (currentStop) {
-                setCurrent(NO_PLACES);
-                setStepped(null);
-            } else {
-                setFocus(NO_FOCUS);
-                keyboard?.blur?.(true);
-            }
-        }
+        toggleDetail(messages[from]);
     };
 
     /**
-     * Handle the keys the whole object answers: Ctrl/Cmd+F goes to the search box, and F3 or
-     * Ctrl/Cmd+G steps from anywhere in it.
+     * Handle the keys the whole object answers: Escape, Ctrl/Cmd+F to go to the search box, and F3 or
+     * Ctrl/Cmd+G to step from anywhere in it.
      *
      * With no search box, or nothing to step to, the keys keep their meaning in the browser.
      *
@@ -815,6 +771,23 @@ export function ChatLog({
      * @returns {void}
      */
     const handleRootKeyDown = (event) => {
+        if (tabbable && keyAction(event.key) === 'dismiss') {
+            event.preventDefault();
+            // Escape closes the detail if one is open, then lets go of the stop stepped to; the
+            // next Escape hands focus back to Sense so the reader can carry on tabbing the sheet
+            // rather than being trapped in the object. The search box and the export dialog answer it
+            // themselves first.
+            if (openId) {
+                closeDetail();
+            } else if (currentStop) {
+                setCurrent(NO_PLACES);
+                setStepped(null);
+            } else {
+                roving.letGo();
+                keyboard?.blur?.(true);
+            }
+            return;
+        }
         if (searchable && isFindKey(event)) {
             event.preventDefault();
             searchInputRef.current?.focus();
@@ -897,8 +870,9 @@ export function ChatLog({
                 <MessageRow
                     message={message}
                     index={index}
-                    focused={index === focusIndex}
-                    tabbable={tabbable && (focusIndex === -1 ? index === 0 : index === focusIndex)}
+                    focused={index === focusIndex && roving.byKey}
+                    tabbable={index === roving.stop}
+                    holdRef={index === roving.stop ? roving.holdRef : undefined}
                     showAuthor={showAuthor}
                     showAvatar={showAvatars}
                     selectable={
@@ -927,9 +901,11 @@ export function ChatLog({
                 />
                 {isOpen && revealMode === 'inline' ? (
                     <DetailReveal
+                        ref={roving.openRef}
                         message={message}
                         {...lanePlace(board, messages, index)}
                         mode="inline"
+                        tabbable={tabbable}
                         onClose={closeDetail}
                         quote={quoteFor(message, index)}
                     />
@@ -968,9 +944,11 @@ export function ChatLog({
     const detail =
         openMessage && revealMode !== 'inline' ? (
             <DetailReveal
+                ref={roving.openRef}
                 message={openMessage}
                 {...lanePlace(board, messages, openIndex)}
                 mode={revealMode}
+                tabbable={tabbable}
                 onClose={closeDetail}
                 quote={quoteFor(openMessage, openIndex)}
             />
@@ -997,6 +975,7 @@ export function ChatLog({
             data-labels={showLabels ? 'true' : undefined}
             data-marks={clickMode ?? undefined}
             onKeyDown={handleRootKeyDown}
+            onFocus={roving.onFocus}
         >
             {reloading ? <ReloadingLine reloading={reloading} /> : null}
             <Notice notice={notice} />
@@ -1015,6 +994,7 @@ export function ChatLog({
                     info={highlights?.placement?.bar ?? null}
                     widened={wholeInfo}
                     entries={legend}
+                    tabbable={tabbable}
                     picking={picking}
                     find={
                         searchable
@@ -1113,6 +1093,7 @@ export function ChatLog({
                         }
                         paging={laneSteps ? { ...laneSteps, tabbable } : null}
                         picking={live && lanePicking ? { ...lanePicking, tabbable } : null}
+                        tabStop={roving.listStop}
                         onKeyDown={handleKeyDown}
                         onRange={handleRange}
                         renderRuler={renderLaneRuler}
@@ -1129,6 +1110,7 @@ export function ChatLog({
                         places={places}
                         label={`Conversation, ${messages.length} messages`}
                         busy={Boolean(reloading)}
+                        tabStop={roving.listStop}
                         onKeyDown={handleKeyDown}
                         onRange={handleRange}
                     />

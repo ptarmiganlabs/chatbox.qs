@@ -658,10 +658,18 @@ button — which carried no `tabIndex` at all — was a tab stop on every render
 `[tabindex="0"]` cannot see an implicit stop, so the invariant it was written to protect had been
 quietly broken for as long as that button existed.
 
-**Rule:** every control inside a message roves with the focus, Details and the copy button alike, so
-what the conversation costs to tab past does not grow with it. The guard counts implicit stops too
-and compares a five-message conversation with a fifty-message one, rather than asserting a number.
-_Guard: `test/component/chatlog.test.jsx`, `test/component/chatlog-lanes-free.test.jsx`._
+Links in the text, and code that is too wide for its message, stayed stops on every row for longer: the
+guard's messages had neither. The browser makes these itself. A link is one, and in Chrome so is
+anything that scrolls and holds nothing else to tab to. Safari makes none of such code, so there no key
+could scroll it.
+
+**Rule:** everything inside a message that takes the focus roves with it: Details, the copy button, the
+links and the code that scrolls, so what the conversation costs to tab past does not grow with it. What
+scrolls outside the messages, the legend and the details, says itself whether it is a stop. The guard
+counts implicit stops too and compares a five-message conversation with a fifty-message one, rather than
+asserting a number. An exported page leaves its links to the browser. _Guard:
+`test/component/chatlog.test.jsx`, `test/component/chatlog-lanes-free.test.jsx`, "links and code in the
+messages" in `test/component/chatlog-keyboard.test.jsx`, `test/component/bubble-body.test.jsx`._
 
 ## 52. The engine says "the state is already there" only in a parameter
 
@@ -1402,3 +1410,34 @@ line that is too long, and gives them `overflow-x: scroll`. Safari counts that b
 _Guard: `test/unit/code-blocks.test.js`, on a stand-in for a page that is laid out as Safari does it, and "a code block" in
 `test/component/bubble-body.test.jsx`. jsdom lays nothing out. After a change, look at a long line of code in Safari's own
 engine, with text below it: when it is drawn, after the object has become wider and narrower, and with another text._
+
+## 75. Qlik Sense hides the outline of what has the focus, and a virtualized list takes the focus away
+
+The arrow keys went through a conversation, and in Qlik Sense nothing showed which message they had reached. Our stylesheet did give
+it an outline. The client's own has `[data-testid="sense-analysis-content"] :focus { outline: none }`, which outweighs a rule with
+one class.
+
+The missing outline hid a second fault. The keys stopped working now and then, and nobody could see that the focus was gone. The
+list draws only the rows near the view. When it takes away the row that has the focus, the browser moves the focus to the body of
+the page, and the next key reaches nothing in the object.
+
+- **Scrolling does that.** It took the object's only tab stop as well: that was the message with the focus, or the first one.
+- **End can do it in a long conversation.** The list draws the rows there, measures them, and may draw the last ones anew, as other
+  elements. The right message had the focus, for a moment. In Safari's engine that was the rule.
+- **So does closing the details with their own button,** where no list is involved.
+
+**Rule:** what shows the focus is styled with a selector heavier than the client's, `.root .bubble:focus-visible` for one. And the
+browser's focus is kept with the message that has the keyboard in one place, `src/ui/roving-focus.js`, whatever takes a row away.
+
+- **While the row is gone, the list has the focus,** and the tab stop, and gives both back when the row is drawn again.
+- **It learns of it from the row's ref, and acts in a microtask.** React cleans up a ref while the element is still in the page:
+  the last moment to see that the focus is in it. The new element is not there yet then, and React gives the focus back to one that
+  stays. A microtask comes after both, and before the next key.
+- **It takes the focus from nothing but what is going away.** A list that is drawn anew leaves the search box and the other objects
+  on the sheet alone.
+- **It moves the focus without scrolling.** That would undo a step's scroll to its mark, and can scroll the Sense sheet.
+
+_Guard: `test/component/chatlog-keyboard.test.jsx`, on a stand-in for the list that draws ten rows, and draws them anew when told
+to. jsdom does not work out the outline of a button or a link, so `outlineOf` in `test/helpers/stylesheet.js` weighs the rules.
+After a change, use real keys on a long conversation in Qlik Sense: **End** and **↑**, the wheel and **↓**, **Tab** through a message
+with a link, and the details' ×. Events that a script sends move no focus._

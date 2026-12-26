@@ -13,7 +13,7 @@
  * session, that is a session-stealing XSS vector rather than a style choice.
  */
 import { formatRecipients } from '../chat/recipients';
-import BubbleBody from './BubbleBody';
+import BubbleBody, { InTabOrder } from './BubbleBody';
 import { routeClick } from './click-route';
 import HighlightedText from './HighlightedText';
 import KindChips from './KindChips';
@@ -45,8 +45,10 @@ export function initials(label) {
  * @param {boolean} props.showAvatar - Whether to render the avatar column.
  * @param {boolean} props.selectable - Whether clicking should act on the message.
  * @param {number} [props.index] - Position in the conversation, for focus management.
- * @param {boolean} [props.focused] - Whether this row currently holds roving focus.
+ * @param {boolean} [props.focused] - Whether a key gave this message the keyboard: it shows its ring then,
+ *   whatever the browser makes of it.
  * @param {boolean} [props.tabbable] - Whether this row is the list's single tab stop.
+ * @param {Function} [props.holdRef] - Receives the bubble of the row with the tab stop.
  * @param {boolean} [props.expanded] - Whether this message's detail is open.
  * @param {Function} [props.onSelect] - Click handler receiving the message.
  * @param {Function} [props.onShowDetails] - Opens the detail view, when clicking selects instead.
@@ -71,6 +73,7 @@ export function MessageRow({
     index,
     focused,
     tabbable,
+    holdRef,
     showAuthor,
     showAvatar,
     selectable,
@@ -231,6 +234,7 @@ export function MessageRow({
                     </div>
                 ) : null}
                 <div
+                    ref={holdRef}
                     className={bubbleClass}
                     onClick={handleClick}
                     onKeyDown={handleKeyDown}
@@ -273,15 +277,18 @@ export function MessageRow({
                         />
                     ) : null}
                     {message.body ? (
-                        <BubbleBody
-                            body={message.body}
-                            format={message.bodyFormat}
-                            highlights={highlights}
-                            drawn={drawn}
-                            describe={describe}
-                            current={currentIn('body')}
-                            finds={finds}
-                        />
+                        // Its links, and code that scrolls, rove as the buttons do.
+                        <InTabOrder value={tabbable}>
+                            <BubbleBody
+                                body={message.body}
+                                format={message.bodyFormat}
+                                highlights={highlights}
+                                drawn={drawn}
+                                describe={describe}
+                                current={currentIn('body')}
+                                finds={finds}
+                            />
+                        </InTabOrder>
                     ) : message.merged ? (
                         <div className={styles.bodyMissing}>
                             {message.rowCount} messages share this Message ID, so{' '}
