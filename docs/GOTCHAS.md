@@ -1309,3 +1309,38 @@ at once, as one does that the browser has kept". jsdom loads no pictures and lay
 up, and `test/helpers/table-layout.js` treats them as a browser does. After a change, look at a table with a photo, a long
 text, and icons of 16, 32 and 48 pixels beside numbers, in an object 300 pixels wide and in an export of three
 conversations, in Safari as well._
+
+## 72. A scrollbar that takes up room has every message laid out twice
+
+In 1.2.2 and 1.2.3, with **Virtualize long conversations** off, a sheet with 200 tables in three conversations was busy
+for 30 seconds in Qlik Sense. On the test pages the same conversations took half a second.
+
+Each table is fitted by itself, which can take 17 layouts. That is no problem as long as a layout costs little: only the
+one message has changed. In Qlik Sense a layout took 11 ms, and all 200 messages were laid out in it, twice.
+
+The list is as high as the object has room for. But `.main`, which holds it, was `flex: 1 1 auto`. With `auto` the browser
+first works out how high all the messages are together, at the whole width of the list. Then it finds that they have to
+scroll, and lays them out again in the width that the scrollbar leaves. It can use what it knows about a message again
+only at the same width. With two widths in turn, nothing could be used again, however small the change was.
+
+With `flex: 1 1 0%` there is nothing to work out first. Then there is one width, and a layout takes 0.1 ms, also with 1,000
+messages. Everything that holds the list and stands in a column needs it, all the way out to the object. With lanes that
+is `.laneBody` too, and also `.laneColumns` when they scroll on their own. On `.main` alone it did nothing for them.
+
+What cost time:
+
+- **The test pages could not show it.** puppeteer starts Chrome with `--hide-scrollbars`, and on a Mac scrollbars often
+  take up no room at all. In Qlik Sense they always do: its stylesheet gives them a width.
+- **The first explanation was wrong.** It was that Qlik Sense's own page has to be laid out around the object. Limiting
+  the layout to one element after the other, from the table outwards, showed where the cost arose: between the list and
+  the outermost element of the object, so in our own styles.
+- **The first repair could leave the object blank.** `contain: size` on the list is just as quick. But a web page can give
+  the object a frame with no height of its own, and there the list was then 0 pixels high. `flex-basis: 0` does the same.
+  In such a frame, `0%` means as high as the messages, as `auto` does.
+
+**Rule:** measure what a layout costs with a scrollbar that takes up room. Start puppeteer with
+`ignoreDefaultArgs: ['--hide-scrollbars']`, and give the page `::-webkit-scrollbar { width: 14px; }`.
+
+_Guard: `test/component/list-height.test.jsx`. It reads the styles only. After a change to how the list, the lanes or the
+side pane are laid out, turn the setting off for 200 messages with tables, and look at how long the page is busy. Look at
+the object in a frame without a height too._
