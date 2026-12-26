@@ -1476,3 +1476,30 @@ virtualizer.
 
 _Guard: "when the date separators go" in `test/component/chatlog.test.jsx`, on the library itself, and "the day headers" in
 `test/component/conversation-list.test.jsx`._
+
+## 77. The client keeps one layout per object, and brings it up to date
+
+With whole conversations on, the conversation was one selection behind. Ada selected: nothing changed. Then Göran: Ada's conversations
+came up. A lane header confirmed: every lane stayed. Turned off and on, the mode showed what was selected. It was so in every release
+from 1.1.0 to 1.2.7, in conversations of up to a thousand rows.
+
+`getLayout()` answers with the same object for as long as the model lives. The engine sends what has changed, and the client patches the
+layout it handed out before. So a layout kept from before a selection holds the one after it, and the two are `===`. Measured in Qlik
+Sense May 2026, on an object on the sheet and on a session object.
+
+The rows are read twice after a selection. First for the object's own new layout, when the widened cube has not answered yet: its layout
+from before holds the first thousand rows, which is all of a shorter conversation. Then again when the widened cube has changed. The
+second reading was skipped, because the rows had come "from these same layouts": what the order button asks, so as not to read rows
+again that are only turned around.
+
+**Rule:** a layout that is kept to be compared is an object of its own. `readWidened` in `src/qix/whole-conversations.js` is the one place
+that asks for a widened cube's.
+
+- **The copy is one level deep.** That tells two answers apart. It does not keep the old one: the hypercube in it is the client's, and
+  goes on changing.
+- **The object's own layout is not affected.** Qlik Sense gives the object another one after every change, or no selection would show with
+  the mode off either.
+- **A stand-in for the client has to do as the client does.** Ours gave a new layout with every answer, so in the tests a selection was
+  followed at once.
+
+_Guard: "when something is selected" in `test/component/whole-conversations.test.jsx`._

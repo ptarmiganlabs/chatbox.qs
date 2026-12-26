@@ -74,8 +74,14 @@ export async function nebulaHooks() {
     };
 }
 
-/** Put the object on a sheet, over a cube with these rows. `styles` is what the theme answers. */
-export async function mountObject(supernova, { layout, rows, app = null, styles = {} }) {
+/**
+ * Put the object on a sheet, over a cube with these rows. `styles` is what the theme answers, and `model`
+ * holds what the object's model answers in another way than here.
+ */
+export async function mountObject(
+    supernova,
+    { layout, rows, app = null, styles = {}, model = {} }
+) {
     const element = document.createElement('div');
     document.body.append(element);
     host.current = {
@@ -88,6 +94,7 @@ export async function mountObject(supernova, { layout, rows, app = null, styles 
             getHyperCubeData: vi.fn(async (_path, [area]) => [
                 { qArea: area, qMatrix: rows.slice(area.qTop, area.qTop + area.qHeight) },
             ]),
+            ...model,
         },
         theme: {
             name: () => 'test',

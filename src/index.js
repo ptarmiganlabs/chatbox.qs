@@ -34,6 +34,7 @@ import { buildContextGate, gateDimensionExpression, gateProblemText } from './qi
 import {
     createWidened,
     ensureState,
+    readWidened,
     releaseWidened,
     repairStoredGate,
 } from './qix/whole-conversations';
@@ -345,11 +346,7 @@ export default function supernova(galaxy) {
                     setWidenedVersion((version) => version + 1);
                     return;
                 }
-                try {
-                    wholeRef.current.layout = await object.getLayout();
-                } catch {
-                    wholeRef.current.layout = null;
-                }
+                wholeRef.current.layout = await readWidened(object);
                 setWidenedVersion((version) => version + 1);
             };
 

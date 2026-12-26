@@ -39,7 +39,8 @@ const layoutWith = (chatbox = {}, held = COUNT) => ({
 
 /**
  * An app that makes a widened cube beside the object: `held` rows of the six, which a selection
- * changes at once, whatever layout the object still has of it.
+ * changes at once, whatever layout the object still has of it. As in Qlik's client, that layout is one
+ * object, brought up to date by every answer (GOTCHAS 77).
  */
 function widenedApp(layout) {
     const app = {
@@ -50,17 +51,15 @@ function widenedApp(layout) {
         destroySessionObject: async () => true,
         createSessionObject: async (definition) => {
             if (!definition.qHyperCubeDef) return { id: 'probe', getLayout: async () => ({}) };
+            const wideLayout = { qHyperCube: { ...layout.qHyperCube, qDataPages: [] } };
             app.wide = {
                 id: 'wide',
                 on: () => {},
                 removeListener: () => {},
-                getLayout: async () => ({
-                    qHyperCube: {
-                        ...layout.qHyperCube,
-                        qSize: { qcx: 4, qcy: app.held },
-                        qDataPages: [],
-                    },
-                }),
+                getLayout: async () => {
+                    wideLayout.qHyperCube.qSize = { qcx: 4, qcy: app.held };
+                    return wideLayout;
+                },
                 getHyperCubeData: vi.fn(async (_path, [area]) => [
                     {
                         qArea: area,

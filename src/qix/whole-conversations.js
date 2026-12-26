@@ -323,6 +323,24 @@ export async function createWidened({ app, model, stateName, gate, logger }) {
 }
 
 /**
+ * Read what a widened cube holds now.
+ *
+ * Qlik's client answers with one and the same layout object for as long as the cube lives, and brings
+ * that object up to date. The rows on the screen are told from the rows wanted by the layout they were
+ * read for, and that would then never differ, so every answer becomes an object of its own (GOTCHAS 77).
+ *
+ * @param {object} object - The session object.
+ * @returns {Promise<?object>} Its layout, or null when the engine gave none.
+ */
+export async function readWidened(object) {
+    try {
+        return { ...(await object.getLayout()) };
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Destroy a session object made here: a widened cube, or the probe that looked for a state.
  *
  * @param {object} request - What to release.
