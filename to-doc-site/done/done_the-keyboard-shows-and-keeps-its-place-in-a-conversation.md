@@ -1,3 +1,15 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#68, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-26, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#69).
+Pages, v1.2: Using Chatbox.qs, a new section, "Reading with the keyboard", with a picture of the outline; Reference, "Keyboard
+shortcuts", with a 1.2.7 gate; Searching, where a search starts after a scroll; Side by side, the arrow keys from a message.
+In all four lines: Troubleshooting, a new entry, "The arrow keys stop working in a conversation".
+Corrected on the older lines' Reference pages: up to 1.2.6, links on screen and wide code are stops for Tab as well.
+Out of date below: the repair has been tried in Qlik Sense. On 2026-12-26, in Enterprise on Windows May 2026, in Chrome, with real
+key presses and a test build with the same code as 1.2.7, everything in the table held.
+Not tried: Qlik Sense in Safari, Edge or Firefox.
+-->
+
 # The keyboard shows and keeps its place in a conversation
 
 _Requires Chatbox.qs 1.2.7 or later._

@@ -1,3 +1,13 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#67, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-26, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#69). All four version lines, since every
+release from 0.6.0 to 1.2.6 has the fault.
+Pages: Reference, "Keyboard shortcuts", v1.2 only: three rows and a 1.2.7 gate. Copying and exporting, "Copying one message", v1.2
+only: how to copy a message without the mouse. Troubleshooting, in all four lines: a new entry, "Enter opens the details instead of
+copying a message"; the older lines name the release that repairs it, and say what to do until then.
+Not tried: Qlik Sense in Safari, Edge or Firefox.
+-->
+
 # The buttons and links in a message work from the keyboard
 
 _Requires Chatbox.qs 1.2.7 or later._
