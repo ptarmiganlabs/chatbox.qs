@@ -66,7 +66,7 @@ export function initials(label) {
  * @param {?{max: number}} [props.kindChips] - How many of the message's kinds to show as chips above its
  *   text; null to show none.
  * @param {?Function} [props.onCopy] - Copies this message, from a button that appears on hover;
- *     null while the copy button is off, in an export, or in edit mode.
+ *     null while the copy button is off, and in an export.
  * @returns {object} The rendered row.
  */
 export function MessageRow({
