@@ -479,6 +479,13 @@
     background: rgb(0 0 0 / 6%);
 }
 
+/* The block has both. On its text, padding would move in the first line and no other, and a background would
+   show once more behind every line. */
+.bodyMarkdown pre code {
+    padding: 0;
+    background: none;
+}
+
 /* At the most as wide as the message. How narrow one gets in a table is for fitTables() to say (GOTCHAS 71). */
 .bodyMarkdown img {
     max-width: 100%;

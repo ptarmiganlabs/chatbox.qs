@@ -3,6 +3,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import BubbleBody from '../../src/ui/BubbleBody';
+import { EXPORT_CSS } from '../../src/export/export-styles';
 import { pictureAddresses } from '../../src/highlight/markdown-projection';
 import { keepScrollbarClear } from '../../src/ui/code-blocks';
 import { applyCss, objectCss } from '../helpers/stylesheet';
@@ -220,6 +221,23 @@ describe('BubbleBody markdown', () => {
             expect(frame.contentDocument.querySelector('pre')).toBeTruthy();
             expect(keepScrollbarClear).not.toHaveBeenCalled();
             frame.remove();
+        });
+
+        it.each([
+            ['the object', objectCss()],
+            ['an export', EXPORT_CSS],
+        ])('has one background, and all its lines start at the same place, in %s', (_, css) => {
+            applyCss(css);
+            const { container } = render(
+                <div className="cx-body">
+                    <BubbleBody body={`Run \`this\`:\n\n${CODE}`} format="markdown" />
+                </div>
+            );
+            const [inText, inBlock] = container.querySelectorAll('code');
+            const transparent = 'rgba(0, 0, 0, 0)';
+            expect(getComputedStyle(inText).backgroundColor).not.toBe(transparent);
+            expect(getComputedStyle(inBlock.parentElement).backgroundColor).not.toBe(transparent);
+            expect(inBlock).toHaveStyle({ backgroundColor: transparent, padding: '0px' });
         });
     });
 
