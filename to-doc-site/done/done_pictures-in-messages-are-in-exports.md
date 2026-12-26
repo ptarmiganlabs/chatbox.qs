@@ -1,3 +1,17 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#58, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-26. The v1.2, v1.1 and v1.0 lines.
+Pages, in v1.2: Copying and exporting, a section "Pictures in messages" with a picture, the table and a 1.2.3 gate, and
+what follows from it under "PNG", "HTML", "How it looks", "What the corner says" and "Image and PDF exports"; Using
+Chatbox.qs, a section "Pictures in a message"; Reference, where Message body links to it. Troubleshooting, in all three
+lines: "Pictures in messages are missing in an export".
+Corrected on the way: an avatar that cannot be copied is initials in every format. The page said only in a PNG.
+Added: a space in a picture's address is written as %20. Without that, the message shows the text and no picture.
+Left out: how an address looks behind a virtual proxy prefix, which was not checked on a server; and "What it does not
+change", but for Qlik Sense's own exports and pictures that move.
+The picture was made by the export code of 1.2.3 on a test page: invented people and numbers, in the font of Qlik Sense.
+-->
+
 # Pictures in messages are in PNG and HTML exports
 
 _Requires Chatbox.qs 1.2.3 or later._

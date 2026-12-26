@@ -1,3 +1,17 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#63, in all four lines: v1.2, v1.1, v1.0 and v0.6. Every version before 1.2.4 has the
+fault.
+Goran asked on 2026-12-26 for it to go to production without a stop at the preview (ptarmiganlabs/chatbox.qs-docs#64), so
+he had not seen the pages when this was written. His merge of the pull request that files this draft is the approval.
+Pages, in v1.2: Copying and exporting, "Image and PDF exports", an item in the list and a 1.2.4 note. Troubleshooting, in all
+four lines: a new entry, "A picture is missing in an image or PDF export of the object".
+Corrected on the way: Export conversation... waits half a minute for the pictures in a PNG or an HTML file, and 8 seconds for
+those in a PDF. So the page says only that it waits longer.
+Checked again for the pages: on the test page that makes Qlik Sense's calls, 0.6.5, 1.0.0, 1.1.1, 1.2.2 and 1.2.3 all say that
+they are drawn before their pictures are there.
+Left out: snapshots in a story.
+-->
+
 # Qlik Sense's own image and PDF exports have the pictures in messages
 
 _Requires Chatbox.qs 1.2.4 or later._

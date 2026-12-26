@@ -1,3 +1,16 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#60, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-26. Three lines: v1.2, v1.1 and v1.0. There was no Export conversation... in v0.6.
+Pages, in v1.2: Copying and exporting, "HTML", which now says what large avatars do to the size of a file, how much a file
+holds and what happens when there is no room for more, with a 1.2.3 gate, and "What the corner says", with the new reason.
+Troubleshooting, in all three lines: a new entry, "An HTML export is empty".
+Corrected on the way, in all three lines: the entry "Messages are missing at the end of a PNG" no longer says that HTML files
+hold every message, whatever their size.
+Checked again for the pages, in Chrome: 5,000 messages with avatars of 140 kB make an empty page with 1.0.0, 1.1.1 and 1.2.2,
+and one with all of them, with initials, with 1.2.3. With 1,000 messages the file has 125 MB.
+Left out: how many characters Chrome writes at most, and anything about Safari, whose own limit was not looked for.
+-->
+
 # HTML files of long conversations are no longer empty
 
 _Requires Chatbox.qs 1.2.3 or later._
