@@ -188,6 +188,7 @@ describe('BubbleBody markdown', () => {
 
     describe('a code block', () => {
         const CODE = '```sql\nSELECT * FROM orders\n```';
+        const LONGER = '```sql\nSELECT id, total FROM orders\n```';
 
         afterEach(() => vi.mocked(keepScrollbarClear).mockReset());
 
@@ -201,7 +202,7 @@ describe('BubbleBody markdown', () => {
             expect(block).toHaveTextContent('SELECT * FROM orders');
             expect(vi.mocked(keepScrollbarClear).mock.calls).toEqual([[block]]);
             // It can be as large as before with a longer line in it, so its size would not tell.
-            rerender(<BubbleBody body={CODE.replace('*', 'id')} format="markdown" />);
+            rerender(<BubbleBody body={LONGER} format="markdown" />);
             expect(stop).toHaveBeenCalledTimes(1);
             expect(vi.mocked(keepScrollbarClear).mock.calls).toEqual([[block], [block]]);
             unmount();
