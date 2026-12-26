@@ -1,3 +1,16 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#59, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-26. All four lines: v1.2, v1.1, v1.0 and v0.6.
+Pages, in v1.2: Using Chatbox.qs, "Pictures in a message", which now says how large a picture is shown, with a picture and a
+1.2.3 gate, and "Tables in a message", where pictures come first in the list of steps. Troubleshooting, in all four lines: "A
+large picture covers the conversation".
+Corrected on the way: a picture covered the conversation beside it only when the conversations scroll together. When each
+scrolls on its own, the picture was cut at the edge of its lane. Checked with the code of 0.6.5, 1.0.0, 1.1.1, 1.2.1 and 1.2.2.
+Left out: the two faults of tables with pictures in files made with Export conversation..., which only 1.2.2 and older have,
+and that a picture keeps its link.
+The picture was made by the code of 1.2.3 on a test page: invented people and numbers, in the font of Qlik Sense.
+-->
+
 # Large pictures fit their message
 
 _Requires Chatbox.qs 1.2.3 or later._
