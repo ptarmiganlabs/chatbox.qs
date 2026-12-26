@@ -6,7 +6,7 @@
  * are measured, so the position is corrected over a few animation frames, until it stays put; a newer
  * scroll cancels the corrections of an older one.
  *
- * Ported from textview.qs `src/render/scroll.js` at df84a5e: `scrollToElement` and `isInView`.
+ * `scrollToElement` and `isInView` are ported from textview.qs `src/render/scroll.js` at df84a5e.
  */
 
 /** The latest scroll per container; corrections for any other scroll stop. */
@@ -49,6 +49,37 @@ export function scrollToElement(container, element, { position = 1 / 3 } = {}) {
         if (typeof view?.requestAnimationFrame === 'function') view.requestAnimationFrame(place);
     };
     place();
+}
+
+/**
+ * Scroll a container no further than it takes to have an element inside it in view.
+ *
+ * @param {HTMLElement} container - The scrolling element.
+ * @param {HTMLElement} element - The element; its top is shown when it is taller than the container.
+ * @returns {void}
+ */
+export function keepInView(container, element) {
+    // A scroll that is still correcting itself is over.
+    latest.delete(container);
+    const top = container.getBoundingClientRect().top;
+    const box = element.getBoundingClientRect();
+    const above = box.top - top;
+    const below = box.bottom - (top + container.clientHeight);
+    if (above < 0) container.scrollTop += above;
+    else if (below > 0) container.scrollTop += Math.min(above, below);
+}
+
+/**
+ * Tell whether any of an element is in view inside a container.
+ *
+ * @param {HTMLElement} container - The scrolling element.
+ * @param {HTMLElement} element - The element.
+ * @returns {boolean} True when some of its height is within the container.
+ */
+export function isPartlyInView(container, element) {
+    const { top } = container.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return box.bottom >= top && box.top <= top + container.clientHeight;
 }
 
 /**

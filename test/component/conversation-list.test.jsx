@@ -157,6 +157,23 @@ describe('ConversationList', () => {
         expect(text).toBe('Monmessage amessage bTuemessage c');
         expect(ref.current.container(0).scroller).toBe(screen.getByRole('list'));
     });
+
+    it('with every message rendered, scrolls itself to a message, and no further than it takes', () => {
+        const { ref } = renderList({ list: messages(['a', 'b', 'c']), renderAll: true });
+        const list = screen.getByRole('list');
+        Object.defineProperty(list, 'clientHeight', { value: 100 });
+        list.getBoundingClientRect = () => ({ top: 0, bottom: 100 });
+        const last = list.querySelector('[data-row="2"]');
+        last.getBoundingClientRect = () => ({
+            top: 160 - list.scrollTop,
+            bottom: 240 - list.scrollTop,
+        });
+        // A step scrolls to its mark itself, once the message is there.
+        ref.current.reveal(2, { done: () => {} });
+        expect(list.scrollTop).toBe(0);
+        ref.current.reveal(2);
+        expect(list.scrollTop).toBe(140);
+    });
 });
 
 describe('ConversationList in an export', () => {

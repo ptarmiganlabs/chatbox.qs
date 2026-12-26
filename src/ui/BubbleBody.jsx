@@ -21,7 +21,7 @@
  * and each piece is still a React child. The body is memoised, so stepping or a
  * resize redraws only the bodies whose own marks changed.
  */
-import { createContext, memo, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, memo, useContext, useLayoutEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import { REMARK_PLUGINS, rehypeHighlights } from '../highlight/markdown-projection';
 import styles from './chat.module.css';
@@ -30,6 +30,12 @@ import { fitTables, keepFitted } from './fit-tables';
 import HighlightedText from './HighlightedText';
 import HighlightMark from './HighlightMark';
 import { isSafeHref } from './links';
+
+/**
+ * Whether Tab goes to the links and the wide code blocks of a message: true in the message with the object's tab
+ * stop, false in every other one. Undefined where nobody says, as in an exported page: the browser decides then.
+ */
+export const InTabOrder = createContext(undefined);
 
 /**
  * Render a link that cannot navigate the Sense client away.
@@ -41,8 +47,15 @@ import { isSafeHref } from './links';
  */
 function SafeLink({ href, children }) {
     const safe = isSafeHref(href) ? href : undefined;
+    const inOrder = useContext(InTabOrder);
     return (
-        <a href={safe} target="_blank" rel="noopener noreferrer nofollow">
+        <a
+            href={safe}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            // One without an address takes no focus. With a tabIndex it would, and lose it again with the tabIndex.
+            tabIndex={safe && inOrder === false ? -1 : undefined}
+        >
             {children}
         </a>
     );
@@ -88,6 +101,9 @@ function FittedTable({ children }) {
 /**
  * Render a block of code, whose scrollbar covers nothing.
  *
+ * One that scrolls can be tabbed to, so that a key can scroll it. Chrome sees to that itself, in every message that
+ * is drawn, and Safari never does.
+ *
  * An export has no scrollbars: it breaks a line of code that is too long.
  *
  * @param {object} props - Component props from react-markdown.
@@ -96,12 +112,21 @@ function FittedTable({ children }) {
  */
 function CodeBlock({ children }) {
     const ref = useRef(null);
+    const [scrolls, setScrolls] = useState(false);
+    const inOrder = useContext(InTabOrder);
     // After every render: the message may hold other code now.
     useLayoutEffect(() => {
-        if (ref.current.ownerDocument === document) return keepScrollbarClear(ref.current);
+        if (ref.current.ownerDocument === document) {
+            return keepScrollbarClear(ref.current, setScrolls);
+        }
         return undefined;
     });
-    return <pre ref={ref}>{children}</pre>;
+    const tabIndex = inOrder ? 0 : -1;
+    return (
+        <pre ref={ref} tabIndex={scrolls && inOrder !== undefined ? tabIndex : undefined}>
+            {children}
+        </pre>
+    );
 }
 
 /**

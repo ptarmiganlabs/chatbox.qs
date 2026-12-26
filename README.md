@@ -497,16 +497,24 @@ is typed, and the highlights otherwise, a tick per place, in the categories' col
 are some, so an object with no highlight field and nothing typed never shows one, whatever **Show
 overview ruler** under **Appearance** says.
 
-| Keys                                                                | What they do                                                                                                                          |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ctrl+F** (**Cmd+F**)                                              | Goes to the search box, from inside the object.                                                                                       |
-| **Enter** / **Shift+Enter** in the search box                       | The next or the previous match.                                                                                                       |
-| **F3** / **Shift+F3**, **Ctrl+G** / **Ctrl+Shift+G** (Cmd on a Mac) | The next or the previous search match.                                                                                                |
-| **Alt+↓** / **Alt+↑**                                               | The next or the previous highlight.                                                                                                   |
-| **Enter** on a message                                              | Selects the value of the highlight stepped to; otherwise, details.                                                                    |
-| **Enter** or **Space** on a message's copy button or **Details**    | Presses that button. **Enter** on a link opens the link. **Tab** goes from a message to its buttons and links.                        |
-| **←** / **→** on a message, with conversations side by side         | The neighbouring lane's message: in the same row, or where it is read.                                                                |
-| **Escape**                                                          | On a message: closes the details, lets go of the place stepped to, then leaves the object. In the search box: clears it, then leaves. |
+| Keys                                                                | What they do                                                                                                                |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Ctrl+F** (**Cmd+F**)                                              | Goes to the search box, from inside the object.                                                                             |
+| **Enter** / **Shift+Enter** in the search box                       | The next or the previous match.                                                                                             |
+| **F3** / **Shift+F3**, **Ctrl+G** / **Ctrl+Shift+G** (Cmd on a Mac) | The next or the previous search match.                                                                                      |
+| **Alt+↓** / **Alt+↑**                                               | The next or the previous highlight.                                                                                         |
+| **Enter** on a message                                              | Selects the value of the highlight stepped to; otherwise, details.                                                          |
+| **Enter** or **Space** on a message's copy button or **Details**    | Presses that button. **Enter** on a link opens the link.                                                                    |
+| **Tab**                                                             | Goes to the message you were at last, or to the first; then to its buttons, its links and any code that is too wide for it. |
+| **↓** / **↑**, **Page Down** / **Page Up**, **Home** / **End**      | One message on or back, ten, or the first and the last. With conversations side by side, in the same lane.                  |
+| **←** / **→** on a message, with conversations side by side         | The neighbouring lane's message: in the same row, or where it is read.                                                      |
+| **←** / **→** on code that is too wide for its message              | Scrolls the code.                                                                                                           |
+| **Escape**                                                          | Closes the details, lets go of the place stepped to, then leaves the object. In the search box: clears it, then leaves.     |
+
+In Qlik Sense, press **Enter** on the object to go into it; until then the keys are the sheet's. The conversation is one stop for
+**Tab**, however many messages it has, and an outline shows which message has the keyboard. A click on a message takes the keyboard
+there as well. Once you have scrolled away from that message, the keys go on from the one at the top of what is on screen. In
+Safari, **Tab** passes over links, as it does on every web page; **Option+Tab** reaches them.
 
 Before 0.6.0 one pair of buttons stepped both, and F3 meant the search matches while something was
 typed and the highlights otherwise — one key with two meanings, depending on a box you may not have

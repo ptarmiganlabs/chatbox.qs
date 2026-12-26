@@ -120,6 +120,16 @@ describe('pressesControl', () => {
         expect(pressesControl(on('<div role="button">Hello</div>', ' '))).toBe(false);
     });
 
+    it('leaves the left and right arrows to code that has focus, which they scroll', () => {
+        const code = '<pre><code>LOAD * FROM orders;</code></pre>';
+        for (const key of ['ArrowLeft', 'ArrowRight']) {
+            expect(pressesControl(on(code, key))).toBe(true);
+        }
+        for (const key of ['ArrowDown', 'Enter', ' ', 'Escape', 'End']) {
+            expect(pressesControl(on(code, key))).toBe(false);
+        }
+    });
+
     it('takes the keys that move and close wherever they are pressed', () => {
         for (const key of ['ArrowDown', 'Home', 'PageUp', 'Escape', 'c']) {
             expect(pressesControl(on('<button>Copy</button>', key))).toBe(false);

@@ -1,8 +1,8 @@
 import { useLayoutEffect } from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
-import BubbleBody from '../../src/ui/BubbleBody';
+import BubbleBody, { InTabOrder } from '../../src/ui/BubbleBody';
 import { EXPORT_CSS } from '../../src/export/export-styles';
 import { pictureAddresses } from '../../src/highlight/markdown-projection';
 import { keepScrollbarClear } from '../../src/ui/code-blocks';
@@ -201,13 +201,32 @@ describe('BubbleBody markdown', () => {
             );
             const block = container.querySelector('pre');
             expect(block).toHaveTextContent('SELECT * FROM orders');
-            expect(vi.mocked(keepScrollbarClear).mock.calls).toEqual([[block]]);
+            const looked = () => vi.mocked(keepScrollbarClear).mock.calls.map(([node]) => node);
+            expect(looked()).toEqual([block]);
             // It can be as large as before with a longer line in it, so its size would not tell.
             rerender(<BubbleBody body={LONGER} format="markdown" />);
             expect(stop).toHaveBeenCalledTimes(1);
-            expect(vi.mocked(keepScrollbarClear).mock.calls).toEqual([[block], [block]]);
+            expect(looked()).toEqual([block, block]);
             unmount();
             expect(stop).toHaveBeenCalledTimes(2);
+        });
+
+        it.each([
+            ['the message with the tab stop', true, '0'],
+            ['any other message', false, '-1'],
+            ['a place where nobody says, and the browser decides', undefined, null],
+        ])('can have the focus while it scrolls, in %s', (_, value, tabIndex) => {
+            const { container } = render(
+                <InTabOrder value={value}>
+                    <BubbleBody body={CODE} format="markdown" />
+                </InTabOrder>
+            );
+            const block = container.querySelector('pre');
+            const tell = vi.mocked(keepScrollbarClear).mock.lastCall[1];
+            act(() => tell(true));
+            expect(block.getAttribute('tabindex')).toBe(tabIndex);
+            act(() => tell(false));
+            expect(block).not.toHaveAttribute('tabindex');
         });
 
         it('is left alone in an export, which has no scrollbars', () => {
@@ -309,6 +328,25 @@ describe('BubbleBody markdown', () => {
             expect(a).toHaveAttribute('href', 'https://example.com/x');
             expect(a).toHaveAttribute('rel', expect.stringContaining('noopener'));
             expect(a).toHaveAttribute('target', '_blank');
+        });
+
+        it.each([
+            ['the message with the tab stop', true, null],
+            ['any other message', false, '-1'],
+            ['an exported page, where the browser decides', undefined, null],
+        ])('are in the tab order or not, in %s', (_, value, tabIndex) => {
+            const { container } = render(
+                <InTabOrder value={value}>
+                    <BubbleBody
+                        body="[docs](https://example.com/x), [no address](javascript:void)"
+                        format="markdown"
+                    />
+                </InTabOrder>
+            );
+            const [link, none] = container.querySelectorAll('a');
+            expect(link.getAttribute('tabindex')).toBe(tabIndex);
+            // It takes no focus. With a tabindex it would, and lose it again with the tabindex.
+            expect(none).not.toHaveAttribute('tabindex');
         });
 
         it('STRIPS a javascript: link target', () => {

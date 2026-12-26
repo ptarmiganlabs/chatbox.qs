@@ -22,7 +22,7 @@ import { useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { GroupedVirtuoso, Virtuoso } from 'react-virtuoso';
 import styles from './chat.module.css';
 import { bubbleKey, isAtEnd, messageAtTop, placeIn, returnIndex } from './reader-place';
-import { scrollToElement } from './scroll';
+import { keepInView, scrollToElement } from './scroll';
 
 /**
  * Find the item a message is in.
@@ -84,6 +84,8 @@ function daysOf(dayGroups, count) {
  *   list shown, from `readPlaceSnapshot`: this list starts at the one that is in it. Null to start at the top.
  * @param {string} props.label - The list's accessible name.
  * @param {boolean} [props.busy] - Whether newer messages are loading.
+ * @param {number} [props.tabStop] - The conversation index of the message with the object's tab stop, while it is
+ *   not drawn: the list it is in takes the stop instead. -1 otherwise.
  * @param {Function} [props.onKeyDown] - Keyboard handler for the list.
  * @param {function(number): void} [props.onRange] - Called with the conversation index of the first
  *   message the virtualizer draws, as it changes.
@@ -104,6 +106,7 @@ export function ConversationList({
     places = null,
     label,
     busy = false,
+    tabStop = -1,
     onKeyDown,
     onRange,
     context,
@@ -271,12 +274,15 @@ export function ConversationList({
              *
              * @param {number} index - The message's conversation index.
              * @param {object} [options] - Virtuoso's `scrollIntoView` options, `done` among them; with
-             *   every row rendered, `done` is called at once.
+             *   every row rendered, `done` is called at once, and does the scrolling where it is given.
              * @returns {void}
              */
             reveal(index, options = {}) {
                 if (latest.current.renderAll) {
-                    options.done?.();
+                    const list = listRef.current;
+                    const row = list?.querySelector(`[data-row="${index}"]`);
+                    if (options.done) options.done();
+                    else if (row) keepInView(list, row);
                     return;
                 }
                 virtuosoRef.current?.scrollIntoView?.({
@@ -378,6 +384,8 @@ export function ConversationList({
         );
     };
 
+    const isTabStop = tabStop >= offset && tabStop < offset + messages.length;
+
     let listClass = styles.list;
     // Every row rendered in a live object: the list itself must scroll.
     const scrollsItself = renderAll && live;
@@ -391,6 +399,9 @@ export function ConversationList({
             role="list"
             aria-label={label}
             aria-busy={busy ? 'true' : undefined}
+            // Never without one: the list takes the focus of a message that is scrolled away, and Chrome
+            // makes a list that scrolls itself a tab stop when nothing says otherwise.
+            tabIndex={isTabStop ? 0 : -1}
             ref={listRef}
             onKeyDown={onKeyDown}
         >

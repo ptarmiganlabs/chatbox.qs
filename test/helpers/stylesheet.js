@@ -34,6 +34,34 @@ export function objectCss() {
 }
 
 /**
+ * Read the outline the stylesheets give an element that has the focus, by the weight of their rules.
+ *
+ * jsdom does not work it out for a button or a link. A `:focus-visible` counts as `:focus` here, since jsdom only
+ * guesses whether it was a key that moved the focus.
+ *
+ * @param {Element} element - The element.
+ * @returns {string} The `outline` of the heaviest rule that reaches it, or of the last of several; '' for none.
+ */
+export function outlineOf(element) {
+    let heaviest = 0;
+    let outline = '';
+    for (const { selectorText, style } of [...document.styleSheets].flatMap((s) => [
+        ...s.cssRules,
+    ])) {
+        if (!style?.outline) continue;
+        for (const written of selectorText.split(/,\s*/)) {
+            const selector = written.replaceAll(':focus-visible', ':focus');
+            // Every class, attribute and pseudo-class counts for one, and :not() for what is in it.
+            const weight = selector.replaceAll(':not', '').match(/[.[:]/g)?.length ?? 0;
+            if (weight < heaviest || !element.matches(selector)) continue;
+            heaviest = weight;
+            outline = style.outline;
+        }
+    }
+    return outline;
+}
+
+/**
  * Read what the stylesheets give an element's generated content, which jsdom does not work out.
  *
  * @param {Element} element - The element.
