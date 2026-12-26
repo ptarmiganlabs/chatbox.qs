@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.5](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.4...chatbox-qs-v1.2.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* in Safari, the scrollbar of a code block no longer covers the text below it ([55b2cf4](https://github.com/ptarmiganlabs/chatbox.qs/commit/55b2cf4beab34537fc50675acb1942c6d1a619e6))
+* the lines between lane headers meet the lines between the lanes ([374e0a3](https://github.com/ptarmiganlabs/chatbox.qs/commit/374e0a30d0c046a6e627d856e2b7cb6dc40f41af))
+
+
+### Miscellaneous
+
+* write out the second query of the code block test ([d2dcc07](https://github.com/ptarmiganlabs/chatbox.qs/commit/d2dcc073028c254f4b8715a01c74084e9b6c5fc0))
+
+
+### Documentation
+
+* file the draft on long HTML exports, whose pages are approved ([18a30fe](https://github.com/ptarmiganlabs/chatbox.qs/commit/18a30fe9f48759a6bd5e3a62d866e640e4b2d8ad))
+* file the last draft for 1.2.3 and the two for 1.2.4, whose pages are live ([55a32a3](https://github.com/ptarmiganlabs/chatbox.qs/commit/55a32a36208dd2b36e7673eaf93f6f6abf9d4457))
+
 ## [1.2.4](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.3...chatbox-qs-v1.2.4) (2026-12-26)
 
 
