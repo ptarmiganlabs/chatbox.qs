@@ -13,11 +13,11 @@ const virtuoso = vi.hoisted(() => ({
 vi.mock('react-virtuoso', async (importOriginal) => {
     const actual = await importOriginal();
     const React = await import('react');
-    const wrap = (Component, name) =>
+    const wrap = (Component) =>
         React.forwardRef(function Spied(props, ref) {
             virtuoso.rangeChanged = props.rangeChanged;
             virtuoso.props = props;
-            virtuoso.component = name;
+            virtuoso.component = props.groupCounts ? 'GroupedVirtuoso' : 'Virtuoso';
             React.useImperativeHandle(ref, () => ({
                 scrollToIndex: virtuoso.scrollToIndex,
                 scrollIntoView: vi.fn(),
@@ -26,11 +26,9 @@ vi.mock('react-virtuoso', async (importOriginal) => {
             // test says where the reader is.
             return React.createElement(Component, { ...props, rangeChanged: undefined });
         });
-    return {
-        ...actual,
-        Virtuoso: wrap(actual.Virtuoso, 'Virtuoso'),
-        GroupedVirtuoso: wrap(actual.GroupedVirtuoso, 'GroupedVirtuoso'),
-    };
+    // One component under two names, as in the library (GOTCHAS 76).
+    const Spied = wrap(actual.Virtuoso);
+    return { ...actual, Virtuoso: Spied, GroupedVirtuoso: Spied };
 });
 
 const { VirtuosoMockContext } = await import('react-virtuoso');

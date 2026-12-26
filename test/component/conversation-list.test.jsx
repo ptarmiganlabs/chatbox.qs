@@ -23,11 +23,9 @@ vi.mock('react-virtuoso', async (importOriginal) => {
             }));
             return React.createElement(Component, { ...props, rangeChanged: undefined });
         });
-    return {
-        ...actual,
-        Virtuoso: wrap(actual.Virtuoso),
-        GroupedVirtuoso: wrap(actual.GroupedVirtuoso),
-    };
+    // One component under two names, as in the library (GOTCHAS 76).
+    const Spied = wrap(actual.Virtuoso);
+    return { ...actual, Virtuoso: Spied, GroupedVirtuoso: Spied };
 });
 
 const { VirtuosoMockContext } = await import('react-virtuoso');
@@ -124,6 +122,43 @@ describe('ConversationList', () => {
         // A selection removed "a", and an earlier list grew by two, so the offset moved too.
         again({ list: messages(['b', 'c', 'd']), offset: 5 });
         expect(virtuoso.scrollToIndex).toHaveBeenCalledWith({ index: 1, align: 'start' });
+    });
+
+    it('shows every message once the day headers are gone, and none of the headers', () => {
+        const days = { groupCounts: [1, 1, 2], labels: ['Mon', 'Tue', 'Wed'] };
+        const list = messages(['a', 'b', 'c', 'd']);
+        const { container, again } = renderList({ list, dayGroups: days });
+        const bodies = () =>
+            [...container.querySelectorAll('[data-message-index]')].map((row) => row.textContent);
+        const all = list.map((m) => m.body);
+        expect(bodies()).toEqual(all);
+        expect(screen.getByText('Wed')).toBeInTheDocument();
+
+        // The headers go for the same messages, as when Date separators is turned off.
+        again({ list, dayGroups: null });
+        expect(bodies()).toEqual(all);
+        expect(screen.queryByText(/Mon|Tue|Wed/)).not.toBeInTheDocument();
+
+        again({ list, dayGroups: days });
+        expect(bodies()).toEqual(all);
+        // They go with the messages, as with a selection of messages without a timestamp.
+        again({ list: messages(['b', 'd']), dayGroups: null });
+        expect(bodies()).toEqual(['message b', 'message d']);
+        expect(screen.queryByText(/Mon|Tue|Wed/)).not.toBeInTheDocument();
+    });
+
+    it('returns the reader to their message when the day headers come or go', () => {
+        const days = { groupCounts: [2, 2], labels: ['Mon', 'Tue'] };
+        const list = messages(['a', 'b', 'c', 'd']);
+        const { again } = renderList({ list, dayGroups: days });
+        virtuoso.rangeChanged({ startIndex: 2, endIndex: 3 });
+        // The message is at the place it was, but a new virtualizer starts at its top.
+        again({ list, dayGroups: null });
+        expect(virtuoso.scrollToIndex).toHaveBeenLastCalledWith({ index: 2, align: 'start' });
+        virtuoso.scrollToIndex.mockClear();
+        virtuoso.rangeChanged({ startIndex: 3, endIndex: 3 });
+        again({ list, dayGroups: days });
+        expect(virtuoso.scrollToIndex).toHaveBeenLastCalledWith({ index: 3, align: 'start' });
     });
 
     it('does not scroll when only the offset changes', () => {

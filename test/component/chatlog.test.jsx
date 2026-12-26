@@ -148,6 +148,57 @@ describe('ChatLog date separators', () => {
     });
 });
 
+describe('ChatLog when the date separators go', () => {
+    // Regression (GOTCHAS 76): the library went on with the days it was given last, and counted their
+    // headings as messages. These tests run on the library itself.
+    const dated = [8, 9, 10].map((day) =>
+        message({ id: String(day), body: `day ${day}`, ts: at(2026, 9, day) })
+    );
+    const undated = ['a', 'b', 'c'].map((id) => message({ id, body: `undated ${id}` }));
+    const bodies = (container) =>
+        [...container.querySelectorAll('[data-message-index]')].map(
+            (row) => /(day \d+|undated \w)/.exec(row.textContent)?.[0]
+        );
+
+    it('shows every message once the setting is off', () => {
+        const all = conversation([...dated, ...undated]);
+        const { container, rerender } = renderList(<ChatLog conversation={all} settings={{}} />);
+        const shown = ['day 8', 'day 9', 'day 10', 'undated a', 'undated b', 'undated c'];
+        expect(bodies(container)).toEqual(shown);
+        expect(container.innerHTML).toMatch(/separator/);
+
+        rerender(<ChatLog conversation={all} settings={{ dateSeparators: false }} />);
+        expect(bodies(container)).toEqual(shown);
+        expect(container.innerHTML).not.toMatch(/separator/);
+    });
+
+    it('shows every message of a selection that leaves only messages without a timestamp', () => {
+        const { container, rerender } = renderList(
+            <ChatLog conversation={conversation([...dated, ...undated])} settings={{}} />
+        );
+        rerender(<ChatLog conversation={conversation(undated)} settings={{}} />);
+        expect(bodies(container)).toEqual(['undated a', 'undated b', 'undated c']);
+        expect(container.innerHTML).not.toMatch(/separator/);
+    });
+
+    it('leaves the keyboard with the message that has it', async () => {
+        const props = {
+            conversation: conversation([...dated, ...undated]),
+            keyboard: { enabled: true, active: true, blur: () => {} },
+        };
+        const { container, rerender } = renderList(<ChatLog {...props} settings={{}} />);
+        const bubble = () => container.querySelector('[data-message-index="4"]');
+        fireEvent.keyDown(container.querySelector('[role="list"]'), { key: 'End' });
+        fireEvent.keyDown(container.querySelector('[role="list"]'), { key: 'ArrowUp' });
+        await waitFor(() => expect(bubble()).toHaveFocus());
+
+        const before = bubble();
+        rerender(<ChatLog {...props} settings={{ dateSeparators: false }} />);
+        expect(before).not.toBeInTheDocument();
+        await waitFor(() => expect(bubble()).toHaveFocus());
+    });
+});
+
 describe('ChatLog density', () => {
     it('tags the root with the resolved density', () => {
         const { container } = renderList(

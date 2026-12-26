@@ -152,14 +152,19 @@ export function ConversationList({
         };
     }
 
+    // Whether there are day headers. The library's Virtuoso and GroupedVirtuoso are one component, and it
+    // keeps the groups it was given last when none follow. So a list whose day headers come or go gets a
+    // new virtualizer, by the keys below (GOTCHAS 76).
+    const grouped = Boolean(dayGroups);
+
     // Where the reader is: the messages on screen, and the index of the one at the top of the view. A
     // selection replaces the messages, and the reader's message can move to another index or go.
     // `shownRef` holds the messages on screen, with the offset and rows they were drawn with, and
-    // `restoreRef` the place to return to — the message, and the item it was in — once new messages are
-    // shown.
-    const shownRef = useRef({ messages, offset, rows });
+    // `restoreRef` the place to return to — the message, and the item it was in, -1 when a new virtualizer
+    // starts at its top — once the new messages are shown.
+    const shownRef = useRef({ messages, offset, rows, grouped });
     const restoreRef = useRef(null);
-    if (shownRef.current.messages !== messages) {
+    if (shownRef.current.messages !== messages || shownRef.current.grouped !== grouped) {
         // Read while rendering, while the rows on screen are still the messages the reader saw: once they
         // are replaced, the virtualizer keeps its pixel offset and reports whatever now sits there. Read
         // from the rows, because the virtualizer's range starts with rows drawn above the view, which a
@@ -174,19 +179,20 @@ export function ConversationList({
             restoreRef.current = {
                 messages: shown.messages,
                 index,
-                item: itemOf(shown.rows, index),
+                item: shown.grouped === grouped ? itemOf(shown.rows, index) : -1,
             };
         }
-        shownRef.current = { messages, offset, rows };
+        shownRef.current = { messages, offset, rows, grouped };
     } else {
         shownRef.current.offset = offset;
         shownRef.current.rows = rows;
     }
 
-    // When newer rows replace the messages, put the reader back at the message they were reading, or at
-    // the nearest one still shown when the selection removed it. After a selection, the kept pixel
-    // offset lands on whatever message now happens to sit there, or past the end of a shorter list. A
-    // layout effect, so the jump back happens before the new messages are painted at the wrong place.
+    // When newer rows replace the messages, or a new virtualizer the one before, put the reader back at the
+    // message they were reading, or at the nearest one still shown when the selection removed it. After a
+    // selection, the kept pixel offset lands on whatever message now happens to sit there, or past the end
+    // of a shorter list. A layout effect, so the jump back happens before the new messages are painted at
+    // the wrong place.
     useLayoutEffect(() => {
         const place = restoreRef.current;
         if (place === null) return;
@@ -210,7 +216,7 @@ export function ConversationList({
         return () => {
             current = false;
         };
-    }, [messages, rows, renderAll]);
+    }, [messages, rows, renderAll, grouped]);
 
     useImperativeHandle(
         ref,
@@ -415,6 +421,7 @@ export function ConversationList({
                 // separator rendered as an ordinary item cannot stick,
                 // because the virtualizer positions items itself.
                 <GroupedVirtuoso
+                    key="days"
                     ref={virtuosoRef}
                     rangeChanged={handleRangeRef.current}
                     scrollerRef={handleScrollerRef.current}
@@ -438,6 +445,7 @@ export function ConversationList({
                 />
             ) : (
                 <Virtuoso
+                    key="plain"
                     ref={virtuosoRef}
                     rangeChanged={handleRangeRef.current}
                     scrollerRef={handleScrollerRef.current}

@@ -1452,3 +1452,27 @@ _Guard: `test/component/chatlog-keyboard.test.jsx`, on a stand-in for the list t
 to. jsdom does not work out the outline of a button or a link, so `outlineOf` in `test/helpers/stylesheet.js` weighs the rules.
 After a change, use real keys on a long conversation in Qlik Sense: **End** and **↑**, the wheel and **↓**, **Tab** through a message
 with a link, and the details' ×. Events that a script sends move no focus._
+
+## 76. The library's two lists are one component, and it goes on with the days it was given last
+
+**Timestamp (numeric)** was cleared in the property panel, and three of a conversation's seven messages were left, under the day
+headings that should have gone. Turning **Date separators** off did the same. So did a reader's selection that left only messages
+without a timestamp, and nothing on the screen said that some were missing.
+
+`react-virtuoso` exports `Virtuoso` and `GroupedVirtuoso`, and we draw the one or the other, depending on whether there are days to
+show. They are one component under two names. So React sees no other list when the days go, only other props, and keeps the one it
+has. The library sets what it is given and ignores what is gone, so the old `groupCounts` stayed in force. They count headings and
+messages together: a total of seven gave four headings and three messages.
+
+**Rule:** the two lists have a `key` each in `src/ui/ConversationList.jsx`, so that a list whose day headings come or go gets a new
+virtualizer.
+
+- **A new virtualizer starts at its top.** The reader is put back at their message, as after a selection, also when the messages are
+  the same as before.
+- **Not with `initialTopMostItemIndex`.** The library hides its rows until it has found that item, and a hidden row cannot take the
+  focus. The keyboard's message then lost it to the list.
+- **A stand-in for the library has to be one component too.** Ours wrapped the two exports in two, so React told them apart in the
+  tests, and only there.
+
+_Guard: "when the date separators go" in `test/component/chatlog.test.jsx`, on the library itself, and "the day headers" in
+`test/component/conversation-list.test.jsx`._
