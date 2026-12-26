@@ -7,6 +7,7 @@
  */
 import { CONVERSATION_MODELS } from '../qix/column-map';
 import { roleLabel } from '../qix/role-labels';
+import { formatCount } from '../util/format';
 import styles from './chat.module.css';
 
 /**
@@ -47,6 +48,9 @@ export function NotConfigured({ missing = [], conversationModel, assigned = [] }
 /**
  * Shown while pages are being fetched from the engine.
  *
+ * It counts rows, since how many messages they make is only known once they are read: a message to
+ * several people is a row for each of them.
+ *
  * @param {object} props - Component props.
  * @param {number} [props.loaded] - Rows loaded so far.
  * @param {number} [props.total] - Rows expected.
@@ -56,7 +60,9 @@ export function Loading({ loaded, total }) {
     return (
         <div className={styles.state}>
             <div>
-                {total ? `Loading ${loaded ?? 0} of ${total} messages…` : 'Loading conversation…'}
+                {total
+                    ? `Loading ${formatCount(loaded ?? 0)} of ${formatCount(total)} rows…`
+                    : 'Loading conversation…'}
             </div>
         </div>
     );
@@ -81,7 +87,7 @@ export function emptyStateMessage(conversation, calcMsg) {
     const phantoms = read + (conversation?.meta?.phantomRowsSkipped ?? 0);
     if (phantoms > 0 && read === conversation?.meta?.rowsLoaded) {
         return (
-            `The data returned ${phantoms} row(s), but none of them is a message: each is a ` +
+            `The data returned ${formatCount(phantoms)} row(s), but none of them is a message: each is a ` +
             'value from a linked table that has no messages.'
         );
     }

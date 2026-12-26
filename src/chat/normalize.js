@@ -28,6 +28,7 @@ import {
     unassignedDimensions,
 } from '../qix/column-map';
 import * as cell from '../qix/read-cell';
+import { counted, formatCount } from '../util/format';
 import {
     NULL_SENTINEL,
     attrText,
@@ -393,7 +394,7 @@ export function normalize({ layout, rows, props = {}, theme, area, phantomTail =
             severity: SEVERITY.WARNING,
             code: 'merged-bubbles',
             message:
-                `${mergedCount} bubble(s) combine more than one message. The Message ID ` +
+                `${formatCount(mergedCount)} bubble(s) combine more than one message. The Message ID ` +
                 'dimension is not unique — separate messages are being merged.',
         });
     }
@@ -403,7 +404,7 @@ export function normalize({ layout, rows, props = {}, theme, area, phantomTail =
             severity: SEVERITY.WARNING,
             code: 'ambiguous-message-id',
             message:
-                `${conflictCount} message(s) share a Message ID with a different message from ` +
+                `${formatCount(conflictCount)} message(s) share a Message ID with a different message from ` +
                 'the same sender. Make the id unique across conversations, not just within one.',
         });
     }
@@ -414,7 +415,7 @@ export function normalize({ layout, rows, props = {}, theme, area, phantomTail =
             severity: SEVERITY.WARNING,
             code: 'null-message-id',
             message:
-                `${nullIds} message(s) have no Message ID, so they cannot be selected or told ` +
+                `${formatCount(nullIds)} message(s) have no Message ID, so they cannot be selected or told ` +
                 'apart. Every message needs an id.',
         });
     }
@@ -457,9 +458,10 @@ export function normalize({ layout, rows, props = {}, theme, area, phantomTail =
             code: 'truncated',
             message:
                 rowsLoaded === messages.length
-                    ? `Showing ${which}${messages.length} of ${total} messages. Filter to see the rest.`
-                    : `Showing ${messages.length} messages from ${which}${rowsLoaded} of ${total} rows. ` +
-                      'Filter to see the rest.',
+                    ? `Showing ${which}${formatCount(messages.length)} of ${formatCount(total)} messages. ` +
+                      'Filter to see the rest.'
+                    : `Showing ${counted(messages.length, 'message', 'messages')} from ${which}` +
+                      `${formatCount(rowsLoaded)} of ${formatCount(total)} rows. Filter to see the rest.`,
         });
     }
 
@@ -471,7 +473,7 @@ export function normalize({ layout, rows, props = {}, theme, area, phantomTail =
             severity: SEVERITY.WARNING,
             code: 'phantom-rows',
             message:
-                `${phantomRows} loaded row(s) were not messages — a table linked to a dimension ` +
+                `${formatCount(phantomRows)} loaded row(s) were not messages — a table linked to a dimension ` +
                 'adds a row for each value that has none — and they count against the limit.',
         });
     }

@@ -182,6 +182,18 @@ describe('MessageRow — merged and excluded regressions', () => {
         expect(screen.getByText('Concat()')).toBeInTheDocument();
     });
 
+    it('groups the digits of how many messages share the id', () => {
+        render(
+            <MessageRow
+                message={message({ body: '', merged: true, rowCount: 12000 })}
+                showAuthor
+                showAvatar
+                selectable={false}
+            />
+        );
+        expect(screen.getByText(/^12,000 messages share this Message ID/)).toBeInTheDocument();
+    });
+
     it('dims ALTERNATIVE state, not only excluded', () => {
         // Native Sense charts grey both 'X' (excluded) and 'A' (alternative).
         const { container: excluded } = render(
@@ -276,6 +288,20 @@ describe('MessageRow — recipients', () => {
         );
         expect(screen.getByText('4 recipients')).toBeInTheDocument();
         expect(screen.getByText('Bob, Cy, Dan and 1 more')).toBeInTheDocument();
+    });
+
+    it('groups the digits of how many people a message went to', () => {
+        const everyone = Array.from({ length: 1203 }, (_, i) => `P${i}`);
+        render(
+            <MessageRow
+                message={message({ recipients: to(...everyone) })}
+                showAuthor
+                showAvatar
+                selectable={false}
+            />
+        );
+        expect(screen.getByText('1,203 recipients')).toBeInTheDocument();
+        expect(screen.getByText('P0, P1, P2 and 1,200 more')).toBeInTheDocument();
     });
 
     it('shows no count for a one-to-one message', () => {

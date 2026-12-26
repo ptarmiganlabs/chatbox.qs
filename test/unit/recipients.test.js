@@ -49,6 +49,9 @@ describe('formatRecipients', () => {
         const five = ['Bob', 'Cy', 'Dan', 'Eve', 'Fay'].map((n) => person(n));
         expect(formatRecipients(five)).toBe('Bob, Cy, Dan and 2 more');
         expect(formatRecipients(five, { max: 50 })).toBe('Bob, Cy, Dan, Eve, Fay');
+
+        const everyone = Array.from({ length: 1203 }, (_, i) => person(`P${i}`));
+        expect(formatRecipients(everyone)).toBe('P0, P1, P2 and 1,200 more');
     });
 
     it('marks a list that may be incomplete', () => {

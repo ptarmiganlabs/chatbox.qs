@@ -1115,7 +1115,7 @@ export function ChatLog({
                         renderAll={renderAll}
                         live={live}
                         places={places}
-                        label={`Conversation, ${messages.length} messages`}
+                        label={`Conversation, ${counted(messages.length, 'message', 'messages')}`}
                         busy={Boolean(reloading)}
                         tabStop={roving.listStop}
                         onKeyDown={handleKeyDown}

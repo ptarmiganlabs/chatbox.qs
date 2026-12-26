@@ -368,6 +368,17 @@ describe('ChatLog keyboard navigation', () => {
         renderList(<ChatLog conversation={conversation(five)} settings={{}} keyboard={active} />);
         expect(screen.getByLabelText('Conversation, 5 messages')).toBeInTheDocument();
     });
+
+    it('announces a conversation of one message as one', () => {
+        renderList(
+            <ChatLog
+                conversation={conversation(five.slice(0, 1))}
+                settings={{}}
+                keyboard={active}
+            />
+        );
+        expect(screen.getByLabelText('Conversation, 1 message')).toBeInTheDocument();
+    });
 });
 
 describe('ChatLog keys on the controls inside a message', () => {

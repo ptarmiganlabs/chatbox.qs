@@ -274,7 +274,7 @@ describe('scale: paging 12,000 rows', () => {
         const c = normalize({ layout: bigLayout(COUNT), rows: bigRows(5000) });
         expect(c.meta.truncated).toBe(true);
         const warning = c.diagnostics.find((d) => d.code === 'truncated');
-        expect(warning.message).toContain('12000');
+        expect(warning.message).toContain('12,000');
     });
 });
 
@@ -329,7 +329,7 @@ describe('scale: 12,000 messages over a limit of 5,000', () => {
         expect(c.messages.at(-1).body).toBe('Generated message 7001');
         expect(c.messages.at(-1).rowIdx).toBe(7000);
         expect(truncation(c)).toBe(
-            'Showing the newest 5000 of 12000 messages. Filter to see the rest.'
+            'Showing the newest 5,000 of 12,000 messages. Filter to see the rest.'
         );
     });
 
@@ -338,7 +338,7 @@ describe('scale: 12,000 messages over a limit of 5,000', () => {
         expect(c.messages[0].body).toBe('Generated message 1');
         expect(c.messages.at(-1).body).toBe('Generated message 5000');
         expect(truncation(c)).toBe(
-            'Showing the oldest 5000 of 12000 messages. Filter to see the rest.'
+            'Showing the oldest 5,000 of 12,000 messages. Filter to see the rest.'
         );
     });
 
@@ -371,7 +371,7 @@ describe('scale: 12,000 messages over a limit of 5,000', () => {
                 truncatedTo: 'newest',
             });
             expect(truncation(c)).toBe(
-                'Showing the newest 5000 of 12000 messages. Filter to see the rest.'
+                'Showing the newest 5,000 of 12,000 messages. Filter to see the rest.'
             );
             expect(c.diagnostics.find((d) => d.code === 'phantom-rows')).toBeUndefined();
         });
