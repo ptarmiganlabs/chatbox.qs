@@ -133,6 +133,9 @@ function ReloadingLine({ reloading }) {
  * @param {?{id: number, text: string, level: string}} [props.notice] - A notice to show in the corner.
  * @param {?object} [props.search] - The search box: `finder`, `initialQuery` and `onQueryChange(query)`;
  *   null to leave it out.
+ * @param {?object} [props.textSize] - Keeps the reader's text size while no conversation is on screen:
+ *   `initialPick` and `onPickChange(pick)`. A pick is the `size` and the setting it was made over, `from`;
+ *   null for none.
  * @param {?object} [props.board] - Conversations side by side, from src/chat/lanes.js; the conversation's
  *   messages are then the board's, in its order. Null for one conversation.
  * @param {?object} [props.whole] - The whole-conversations toggle: `on` (what the reader chose),
@@ -165,6 +168,7 @@ export function ChatLog({
     highlights = null,
     notice = null,
     search = null,
+    textSize = null,
     board = null,
     laneNotice = null,
     lanePicking = null,
@@ -421,16 +425,18 @@ export function ChatLog({
 
     // The reader's text size, if they picked one. The setting wins the moment it changes: a
     // developer who sets a size means it, and a reader's old pick must not quietly outlive it.
+    // Like the query it outlives the conversation, which a selection without messages takes away.
     const sizeSetting = readFontSize(settings.fontSize);
-    const [sizePicked, setSizePicked] = useState(null);
-    const [sizeFrom, setSizeFrom] = useState(sizeSetting);
-    if (sizeFrom !== sizeSetting) {
-        setSizeFrom(sizeSetting);
-        setSizePicked(null);
-    }
+    const [sizePick, setSizePick] = useState(textSize?.initialPick ?? null);
+    if (sizePick !== null && sizePick.from !== sizeSetting) setSizePick(null);
+    const onSizePickRef = useRef(null);
+    onSizePickRef.current = textSize?.onPickChange ?? null;
+    useEffect(() => {
+        onSizePickRef.current?.(sizePick);
+    }, [sizePick]);
     // An export draws from the setting, not from a reader's pick: a snapshot records where the
     // reader was and what they had open, not how large they liked the text.
-    const fontSize = sizePicked ?? sizeSetting;
+    const fontSize = sizePick?.size ?? sizeSetting;
 
     const sizeShown = live && settings.showTextSize !== false;
     // While the conversation is widened, the bar says what is on screen rather than leaving the
@@ -1065,7 +1071,8 @@ export function ChatLog({
                                    * @param {number} size - The size picked.
                                    * @returns {void}
                                    */
-                                  onPickFontSize: (size) => setSizePicked(readFontSize(size)),
+                                  onPickFontSize: (size) =>
+                                      setSizePick({ size: readFontSize(size), from: sizeSetting }),
                               }
                             : null
                     }

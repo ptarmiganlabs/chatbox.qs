@@ -376,6 +376,23 @@ export default function supernova(galaxy) {
                 };
             }
 
+            // The text size the reader picked from the bar. Kept here as the query is, for the conversation
+            // that comes after a selection without messages.
+            const sizePickRef = useRef(null);
+            const handleSizePickRef = useRef(null);
+            if (!handleSizePickRef.current) {
+                /**
+                 * Keep the text size the reader picked.
+                 *
+                 * @param {?{size: number, from: number}} pick - The size and the setting it was picked over,
+                 *     or null while there is none.
+                 * @returns {void}
+                 */
+                handleSizePickRef.current = (pick) => {
+                    sizePickRef.current = pick;
+                };
+            }
+
             // A short notice in the corner: why a click selected nothing, or what a copy did. It clears
             // itself after a few seconds.
             const [notice, setNotice] = useState(null);
@@ -1221,6 +1238,10 @@ export default function supernova(galaxy) {
                                   onQueryChange: handleQueryRef.current,
                               }
                             : null,
+                    textSize: {
+                        initialPick: sizePickRef.current,
+                        onPickChange: handleSizePickRef.current,
+                    },
                 };
                 lastViewRef.current = view;
                 render(element, ChatLog, view);
