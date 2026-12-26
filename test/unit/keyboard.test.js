@@ -4,6 +4,7 @@ import {
     keyAction,
     laneFocusIndex,
     nextFocusIndex,
+    pressesControl,
 } from '../../src/ui/keyboard';
 import { buildBoard } from '../../src/chat/lanes';
 
@@ -90,6 +91,40 @@ describe('keyAction', () => {
     it('ignores everything else', () => {
         expect(keyAction('ArrowDown')).toBeNull();
         expect(keyAction('x')).toBeNull();
+    });
+});
+
+describe('pressesControl', () => {
+    /** A key pressed on the first element of some markup. */
+    const on = (html, key) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = html;
+        return { key, target: holder.firstChild };
+    };
+
+    it('leaves Enter and Space to a button', () => {
+        expect(pressesControl(on('<button>Copy</button>', 'Enter'))).toBe(true);
+        expect(pressesControl(on('<button>Copy</button>', ' '))).toBe(true);
+        expect(pressesControl(on('<button>Copy</button>', 'Spacebar'))).toBe(true);
+    });
+
+    it('leaves Enter to a link, but not Space, which no link answers', () => {
+        expect(pressesControl(on('<a href="https://example.com">log</a>', 'Enter'))).toBe(true);
+        expect(pressesControl(on('<a href="https://example.com">log</a>', ' '))).toBe(false);
+        // A target the message may not open is drawn without one, and is not a link.
+        expect(pressesControl(on('<a>log</a>', 'Enter'))).toBe(false);
+    });
+
+    it('takes the keys on a message, which can have the role of a button', () => {
+        expect(pressesControl(on('<div role="button">Hello</div>', 'Enter'))).toBe(false);
+        expect(pressesControl(on('<div role="button">Hello</div>', ' '))).toBe(false);
+    });
+
+    it('takes the keys that move and close wherever they are pressed', () => {
+        for (const key of ['ArrowDown', 'Home', 'PageUp', 'Escape', 'c']) {
+            expect(pressesControl(on('<button>Copy</button>', key))).toBe(false);
+            expect(pressesControl(on('<a href="https://example.com">log</a>', key))).toBe(false);
+        }
     });
 });
 

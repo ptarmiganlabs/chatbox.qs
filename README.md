@@ -504,6 +504,7 @@ overview ruler** under **Appearance** says.
 | **F3** / **Shift+F3**, **Ctrl+G** / **Ctrl+Shift+G** (Cmd on a Mac) | The next or the previous search match.                                                                                                |
 | **Alt+↓** / **Alt+↑**                                               | The next or the previous highlight.                                                                                                   |
 | **Enter** on a message                                              | Selects the value of the highlight stepped to; otherwise, details.                                                                    |
+| **Enter** or **Space** on a message's copy button or **Details**    | Presses that button. **Enter** on a link opens the link. **Tab** goes from a message to its buttons and links.                        |
 | **←** / **→** on a message, with conversations side by side         | The neighbouring lane's message: in the same row, or where it is read.                                                                |
 | **Escape**                                                          | On a message: closes the details, lets go of the place stepped to, then leaves the object. In the search box: clears it, then leaves. |
 
