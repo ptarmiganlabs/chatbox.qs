@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.7](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.6...chatbox-qs-v1.2.7) (2026-12-26)
+
+
+### Bug Fixes
+
+* leave Enter and Space to the buttons and links in a message ([89820de](https://github.com/ptarmiganlabs/chatbox.qs/commit/89820defdcc641de03a7c2067e198c61b076ff31))
+* show and keep the keyboard's place in the conversation ([f56eb5a](https://github.com/ptarmiganlabs/chatbox.qs/commit/f56eb5ae4cbe4002f3b4fc69891c7d0ed7e8043c))
+
+
+### Miscellaneous
+
+* **deps:** bump googleapis/release-please-action from 5.0.2 to 5.0.4 ([33a8009](https://github.com/ptarmiganlabs/chatbox.qs/commit/33a8009f77259ef6bf720fa9cf43dfdf4fb4be63))
+* **deps:** bump the codeql-action group across 1 directory with 3 updates ([a85f10f](https://github.com/ptarmiganlabs/chatbox.qs/commit/a85f10fe3c41eb92c5619e652d49d8378e80a268))
+
+
+### Documentation
+
+* file the draft on code blocks, which needs no page ([012d04e](https://github.com/ptarmiganlabs/chatbox.qs/commit/012d04e76b1b32fc46be1cbcb66522f235ba5306))
+
 ## [1.2.6](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.5...chatbox-qs-v1.2.6) (2026-12-26)
 
 
