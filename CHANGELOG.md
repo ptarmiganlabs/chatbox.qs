@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.6](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.5...chatbox-qs-v1.2.6) (2026-12-26)
+
+
+### Bug Fixes
+
+* a code block has one background, and its lines start at the same place ([42463bf](https://github.com/ptarmiganlabs/chatbox.qs/commit/42463bf722061519dbb78fdfd1a3b1bb6215cd33))
+
+
+### Documentation
+
+* file the two drafts for 1.2.5 ([970dd6f](https://github.com/ptarmiganlabs/chatbox.qs/commit/970dd6f5b84358c69150131b471b2e0192e28b4e))
+
 ## [1.2.5](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.4...chatbox-qs-v1.2.5) (2026-12-26)
 
 
