@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import supernova from '../../src/index';
 import { forgetStates } from '../../src/qix/whole-conversations';
-import { flushPromises } from '../fakes/engine';
+import { deferred, flushPromises } from '../fakes/engine';
 import { host, mountObject } from '../helpers/object-host';
 
 /** Whole conversations through the object itself: the cube beside it, and what becomes of that one. */
@@ -11,6 +11,7 @@ vi.mock('@nebula.js/stardust', async () => (await import('../helpers/object-host
 /** The messages in the conversations a selection reaches, and how many of them match it. */
 const COUNT = 6;
 const MATCHING = 2;
+const REFUSED = 'the engine would not read the conversation in a state of its own';
 
 /** The object's cube as a developer sets it up: `text` is the message text measure's expression. */
 const cubeOf = (text, { thread = 'Thread', attributes = [] } = {}) => ({
@@ -181,6 +182,15 @@ const shown = (element) => {
 };
 const messages = (text, count = COUNT) =>
     Array.from({ length: count }, (_, i) => `${text} ${i + 1}`);
+const toggle = (element) => {
+    fireEvent.click(within(element).getByRole('button', { name: 'Show whole conversations' }));
+    return act(flushPromises);
+};
+/** Let what waited go on, and everything that comes of it. */
+const settle = async (waiting) => {
+    waiting.resolve();
+    await act(flushPromises);
+};
 
 describe('whole conversations, when something is selected', () => {
     beforeEach(() => forgetStates());
@@ -218,5 +228,240 @@ describe('whole conversations, when something is selected', () => {
         host.current.selecting = false;
         await relayout(engine.layout());
         expect(shown(element)).toEqual(messages('old', 3));
+    });
+});
+
+describe('whole conversations, when the object changes', () => {
+    beforeEach(() => forgetStates());
+
+    it('shows a message text that a developer changed', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change } = await mount(engine);
+        expect(shown(element)).toEqual(messages('old'));
+
+        await change(cubeOf('new'));
+        expect(shown(element)).toEqual(messages('new'));
+        // One cube is all there is, whatever a developer changes.
+        expect(engine.held()).toEqual([engine.copies[1]]);
+    });
+
+    it('takes up a change that no layout tells of', async () => {
+        // Metadata are attribute expressions of the message ID, and a developer sorts by editing
+        // the cube. Neither has to show in the layout.
+        const engine = engineWith(cubeOf('old'));
+        const { change } = await mount(engine);
+        await change(cubeOf('old', { attributes: ['=Only(Rating)'] }));
+        expect(engine.held()[0].made.qDimensions[0].qAttributeExpressions).toEqual([
+            { qExpression: '=Only(Rating)' },
+        ]);
+    });
+
+    it('is scoped by the conversation dimension a developer chose, in one new cube', async () => {
+        const engine = engineWith(cubeOf('old', { thread: 'Thread' }));
+        const { change } = await mount(engine);
+        await change(cubeOf('old', { thread: 'Channel' }));
+        expect(engine.copies).toHaveLength(2);
+        const [scope] = engine.held()[0].made.qDimensions.slice(-1);
+        expect(JSON.stringify(scope)).toContain('Channel');
+        expect(JSON.stringify(scope)).not.toContain('Thread');
+    });
+
+    it('makes no other cube for a selection, which both cubes follow by themselves', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, relayout } = await mount(engine);
+        await relayout(engine.layout());
+        await relayout(engine.layout());
+        expect(engine.copies).toHaveLength(1);
+        expect(shown(element)).toEqual(messages('old'));
+    });
+
+    it('keeps the conversation on the screen until the new one can be read', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change } = await mount(engine);
+        const making = deferred();
+        engine.making = making.promise;
+        await change(cubeOf('new'));
+        // Not the two messages the selection leaves, which the object's own cube would answer with.
+        expect(shown(element)).toEqual(messages('old'));
+        expect(engine.released).toEqual([]);
+
+        await settle(making);
+        expect(shown(element)).toEqual(messages('new'));
+    });
+
+    it('takes up a change made while the cube is still on its way', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const making = deferred();
+        engine.making = making.promise;
+        const { element, change } = await mount(engine);
+        expect(shown(element)).toEqual(messages('old', MATCHING));
+        await change(cubeOf('new'));
+        // One at a time: the second would otherwise race the first for the place.
+        expect(engine.copies).toHaveLength(1);
+
+        await settle(making);
+        expect(shown(element)).toEqual(messages('new'));
+        expect(engine.held()).toEqual([engine.copies[1]]);
+    });
+
+    it('comes back when a developer has corrected a role that was gone', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change } = await mount(engine);
+        await change({ ...cubeOf('old'), qDimensions: cubeOf('old').qDimensions.slice(1) });
+        expect(shown(element)).toBeNull();
+        expect(engine.held()).toEqual([]);
+
+        await change(cubeOf('new'));
+        expect(shown(element)).toEqual(messages('new'));
+    });
+
+    it('says so when the engine refuses, and shows what the selection leaves', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change } = await mount(engine);
+        engine.refuses = true;
+        await change(cubeOf('new'));
+        expect(element).toHaveTextContent(REFUSED);
+        expect(shown(element)).toEqual(messages('new', MATCHING));
+        expect(engine.released).toContain('copy1');
+    });
+
+    it('stays as it is when it cannot be told whether the object has changed', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, relayout } = await mount(engine);
+        engine.model.getEffectiveProperties.mockRejectedValueOnce(new Error('Request aborted'));
+        await relayout(engine.layout());
+        expect(element).not.toHaveTextContent(REFUSED);
+        expect(shown(element)).toEqual(messages('old'));
+        expect(engine.copies).toHaveLength(1);
+    });
+});
+
+describe('whole conversations, when the object changes under a reader who is choosing', () => {
+    beforeEach(() => forgetStates());
+
+    it('waits until the selection is confirmed or cancelled', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change, relayout } = await mount(engine);
+        host.current.selecting = true;
+        await change(cubeOf('new'));
+        expect(engine.copies).toHaveLength(1);
+        expect(shown(element)).toEqual(messages('old'));
+
+        host.current.selecting = false;
+        await relayout(engine.layout());
+        expect(shown(element)).toEqual(messages('new'));
+    });
+
+    it('needs no new layout to go on after that', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change, relayout } = await mount(engine);
+        host.current.selecting = true;
+        await change(cubeOf('new'));
+
+        host.current.selecting = false;
+        host.current.interactions = { ...host.current.interactions };
+        await relayout(host.current.layout);
+        expect(shown(element)).toEqual(messages('new'));
+    });
+
+    it('lets go of a cube that was made while the selection opened', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change, relayout } = await mount(engine);
+        const making = deferred();
+        engine.making = making.promise;
+        await change(cubeOf('new'));
+        host.current.selecting = true;
+        await settle(making);
+        expect(shown(element)).toEqual(messages('old'));
+        expect(engine.held()).toEqual([engine.copies[0]]);
+
+        host.current.selecting = false;
+        await relayout(engine.layout());
+        expect(shown(element)).toEqual(messages('new'));
+        expect(engine.held()).toHaveLength(1);
+    });
+});
+
+describe('whole conversations, turned off while the object is looked at', () => {
+    beforeEach(() => forgetStates());
+
+    it('does not put back a cube that was let go in the meantime', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, relayout } = await mount(engine);
+        const reading = deferred();
+        engine.reading = reading.promise;
+        await relayout(engine.layout());
+        await toggle(element);
+        await toggle(element);
+        await settle(reading);
+        expect(shown(element)).toEqual(messages('old'));
+        expect(engine.held()).toEqual([engine.copies[1]]);
+    });
+
+    it('stays off, and lets go of what was on its way', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change } = await mount(engine);
+        const making = deferred();
+        engine.making = making.promise;
+        await change(cubeOf('new'));
+        await toggle(element);
+        await settle(making);
+        expect(shown(element)).toEqual(messages('new', MATCHING));
+        expect(engine.held()).toEqual([]);
+    });
+
+    it('lets go of what was on its way when the object leaves the sheet', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { change, unmount } = await mount(engine);
+        const making = deferred();
+        engine.making = making.promise;
+        await change(cubeOf('new'));
+        unmount();
+        await settle(making);
+        expect(engine.copies).toHaveLength(2);
+        expect(engine.held()).toEqual([]);
+    });
+});
+
+describe('the layout of a widened cube', () => {
+    beforeEach(() => forgetStates());
+
+    it('is not taken for that of the cube which has come in its place', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { element, change } = await mount(engine);
+        // A selection made elsewhere on the sheet, whose answer takes its time.
+        const late = deferred();
+        const { getLayout, changes } = engine.copies[0];
+        const stale = await getLayout();
+        getLayout.mockImplementationOnce(() => late.promise.then(() => stale));
+        act(() => void changes());
+        await change(cubeOf('new', { thread: null }));
+        expect(shown(element)).toEqual(messages('new'));
+
+        await settle(late);
+        expect(shown(element)).toEqual(messages('new'));
+    });
+
+    it('is read again when the cube changed before it was in place', async () => {
+        const engine = engineWith(cubeOf('old'));
+        const { change } = await mount(engine);
+        const answer = deferred();
+        const create = engine.createSessionObject.getMockImplementation();
+        engine.createSessionObject.mockImplementationOnce(async (definition) => {
+            const copy = await create(definition);
+            const { getLayout } = copy;
+            copy.getLayout = vi.fn(async () => {
+                const layout = await getLayout();
+                await answer.promise;
+                return layout;
+            });
+            return copy;
+        });
+        await change(cubeOf('new'));
+        const [, copy] = engine.copies;
+        expect(copy.getLayout).toHaveBeenCalledTimes(1);
+        act(() => void copy.changes());
+        await settle(answer);
+        expect(copy.getLayout).toHaveBeenCalledTimes(2);
     });
 });

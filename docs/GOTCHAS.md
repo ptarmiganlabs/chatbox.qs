@@ -1503,3 +1503,29 @@ that asks for a widened cube's.
   followed at once.
 
 _Guard: "when something is selected" in `test/component/whole-conversations.test.jsx`._
+
+## 78. A copy of a cube stays as it was made
+
+With whole conversations on, a developer's changes did not show: another message text, another dimension, a field under **Message
+metadata**, a timestamp cleared. They showed once the mode was turned off and on, or the sheet was loaded again.
+
+The widened cube is a session object made from the object's properties, and nothing ties it to them after that. It was made anew only
+when its scope changed, and the scope was worked out from the copy's own layout, which had the dimensions from before.
+
+**Rule:** at each new layout of the object, the definition a widened cube would have now is compared with the one it was made from. Where
+they differ, another cube takes its place.
+
+- **The definitions are compared, not the layouts.** A measure with a label looks the same in the layout whatever its expression.
+- **They are compared as text.** The effective properties come back as the same text, during a selection and after it: measured on three
+  objects in Qlik Sense May 2026. Asking for them took 3 ms with the engine at rest, and up to 200 ms while it worked out a selection.
+  Nothing waits for the answer.
+- **The old cube stays until the new one can be read,** or the reader would see the strict conversation in between.
+- **It is replaced, not changed.** Its layout would be brought up to date in place (77), and the rows still on the screen would then be
+  read by the columns of the new one.
+- **One is made at a time, and the last ask counts.** Of two at once, the slower one would stay.
+- **None is replaced while a selection is open** (49). It is owed, and made once the selection is confirmed or cancelled.
+- **When the object cannot be asked, the cube there is stays.** When the engine refuses the new one, the corner says so, and the strict
+  conversation shows.
+
+_Guard: `test/component/whole-conversations.test.jsx`, and "when there is a widened cube already" in
+`test/unit/whole-conversations.test.js`._

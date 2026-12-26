@@ -209,6 +209,86 @@ describe('createWidened and releaseWidened', () => {
         expect(warn).toHaveBeenCalled();
     });
 
+    describe('when there is a widened cube already', () => {
+        /** An object with a cube that a test may change, and an app that makes another cube each time. */
+        const changing = () => {
+            const cube = {
+                qDimensions: [{ qDef: { cId: 'd_msgid', qFieldDefs: ['MsgId'] } }],
+                qMeasures: [{ qDef: { cId: 'm_text', qDef: 'Only(Text)', qLabel: 'Message' } }],
+            };
+            let made = 0;
+            const model = {
+                getEffectiveProperties: vi.fn(async () => ({
+                    qHyperCubeDef: structuredClone(cube),
+                })),
+            };
+            const app = {
+                createSessionObject: vi.fn(async () => ({ id: `w${(made += 1)}` })),
+            };
+            const logger = { warn: vi.fn() };
+            const ask = (current, gate = gateOf()) =>
+                createWidened({ app, model, stateName: 'cqs_xy', gate, current, logger });
+            return { cube, model, app, logger, ask };
+        };
+
+        it('answers that one for as long as the object holds what it was made from', async () => {
+            const { app, ask } = changing();
+            const current = await ask(null);
+            expect(await ask(current)).toBe(current);
+            expect(await ask(current)).toBe(current);
+            expect(app.createSessionObject).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            [
+                'the expression of a measure with a label',
+                (cube) => (cube.qMeasures[0].qDef.qDef = 'Upper(Text)'),
+            ],
+            [
+                'an attribute expression',
+                (cube) => (cube.qDimensions[0].qAttributeExpressions = [{ qExpression: '=1' }]),
+            ],
+            [
+                'the sort order',
+                (cube) => (cube.qDimensions[0].qDef.qSortCriterias = [{ qSortByExpression: 1 }]),
+            ],
+        ])('makes another when %s has changed', async (_what, change) => {
+            const { cube, ask } = changing();
+            const current = await ask(null);
+            change(cube);
+            const next = await ask(current);
+            expect(next).toEqual({ id: 'w2' });
+            // And that one is what the object holds now.
+            expect(await ask(next)).toBe(next);
+        });
+
+        it('makes another when the scope has changed', async () => {
+            const { ask } = changing();
+            const current = await ask(null);
+            const byThread = buildContextGate({
+                [ROLES.MESSAGE_ID]: onField('MsgId', 0),
+                [ROLES.THREAD]: onField('Channel', 2),
+            });
+            expect(await ask(current, byThread)).toEqual({ id: 'w2' });
+        });
+
+        it('keeps that one when the object cannot be asked, and the state it reads in', async () => {
+            forgetStates();
+            const { model, app, logger, ask } = changing();
+            Object.assign(app, {
+                addSessionAlternateState: vi.fn().mockResolvedValue({}),
+                clearAll: vi.fn().mockResolvedValue(),
+            });
+            await ensureState({ app, objectId: 'xy' });
+            const current = await ask(null);
+            model.getEffectiveProperties.mockRejectedValueOnce(new Error('Request aborted'));
+            expect(await ask(current)).toBe(current);
+            expect(logger.warn).toHaveBeenCalled();
+            await ensureState({ app, objectId: 'xy' });
+            expect(app.addSessionAlternateState).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('destroys the cube it made, and shrugs off one that was never made', async () => {
         const app = { destroySessionObject: vi.fn().mockResolvedValue(true) };
         await releaseWidened({ app, object: { id: 'w1' } });

@@ -8,8 +8,7 @@ _Requires Chatbox.qs 1.2.8 or later._
 first.
 
 Clearing the field did not bring that order back. The messages kept the order of the timestamp that was gone, and nothing in the
-property panel showed why. Now they follow the Message ID as soon as the field is cleared. While whole conversations is on, turn it
-off and on again in the bar, or load the sheet again, to see it.
+property panel showed why. Now they follow the Message ID as soon as the field is cleared.
 
 **If you cleared the field in an earlier version**, open the sheet for editing once with 1.2.8 or later. The object then goes back to
 the Message ID's order, and that is saved with it. Until then its readers see the old order.
@@ -31,8 +30,5 @@ the Message ID's order, and that is saved with it. Until then its readers see th
 - Pages: `usage`, where "The time order needs **Timestamp (numeric)**" says what is saved and when, and an entry in `troubleshooting`:
   the messages are in an order that no setting explains. The fault is in every version since 0.5.1, so the entry is worth having on
   the pages for older lines as well, with the way out: update, and open the sheet for editing.
-- The sentence on whole conversations is about a fault of its own: while the mode is on, no change to the object's dimensions,
-  measures or metadata shows until it is turned off and on, or the sheet is loaded again. Seen with 1.2.7. If that is repaired before
-  this is published, leave the sentence out.
-- Seen in Qlik Sense Enterprise on Windows May 2026 with 1.2.6. The repair was tried on that server's engine, on temporary copies of an
-  object's data, not yet in the property panel.
+- Seen in Qlik Sense Enterprise on Windows May 2026 with 1.2.6. The repair was tried there on 26 December 2026, with test builds: the
+  field cleared and typed again in the property panel, and a sheet that an earlier version had left behind opened for editing.

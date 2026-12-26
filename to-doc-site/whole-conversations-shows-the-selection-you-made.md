@@ -31,7 +31,8 @@ conversations of the selection before. This goes for Qlik Sense's own downloads 
 - Not in [chatbox.qs#89](https://github.com/ptarmiganlabs/chatbox.qs/issues/89): found on 26 December 2026 in Qlik Sense Enterprise on
   Windows May 2026, on an object with 35 messages, while another fault of the same mode was repaired. In the same pull request.
 - The version gate assumes that this ships in the first release after 1.2.7; check the open release-please pull request's title.
-- 1.0.x does not have the fault, by its code. It was not tried there. It came with the message order button in 1.1.0.
+- 1.0.0 and 1.0.1 do not have the fault: the tests for it pass on their source, and fail on that of 1.1.0 and 1.2.7. It came with the
+  message order button.
 - The 1,000 rows are the ones that come along with the layout. A conversation of 12,000 messages followed its selections when tried. One
   a little over 1,000 rows was not tried.
 - Pages: an entry in `troubleshooting` for the v1.1 and v1.2 lines, near the top, since what it shows is wrong and looks right. The page on
