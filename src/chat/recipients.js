@@ -7,6 +7,7 @@
  * field. An unknown recipient — the engine's null or Others row — has no key and
  * is identified by its label instead.
  */
+import { formatCount } from '../util/format';
 
 /** Separator for composite keys. It cannot occur in engine text. */
 const SEP = String.fromCharCode(0);
@@ -68,7 +69,7 @@ export function formatRecipients(list, { max = 3, partial = false } = {}) {
     const labels = (Array.isArray(list) ? list : []).map((r) => r.label);
     if (!labels.length) return '';
     let text = labels.slice(0, max).join(', ');
-    if (labels.length > max) text += ` and ${labels.length - max} more`;
+    if (labels.length > max) text += ` and ${formatCount(labels.length - max)} more`;
     if (partial) text += '…';
     return text;
 }

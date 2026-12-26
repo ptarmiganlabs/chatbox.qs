@@ -296,7 +296,7 @@ describe('normalize', () => {
                 rows: [row({ id: '1', author: 'Ada', text: 'a' })],
             });
             expect(c.meta.truncated).toBe(true);
-            expect(c.diagnostics.find((d) => d.code === 'truncated').message).toContain('5000');
+            expect(c.diagnostics.find((d) => d.code === 'truncated').message).toContain('5,000');
         });
 
         it('says the oldest messages are shown when the rows after them were left out', () => {
@@ -307,7 +307,7 @@ describe('normalize', () => {
             });
             expect(c.meta.truncatedTo).toBe('oldest');
             expect(c.diagnostics.find((d) => d.code === 'truncated').message).toBe(
-                'Showing the oldest 1 of 5000 messages. Filter to see the rest.'
+                'Showing the oldest 1 of 5,000 messages. Filter to see the rest.'
             );
         });
 
@@ -323,7 +323,7 @@ describe('normalize', () => {
             });
             expect(c.meta.truncatedTo).toBe('newest');
             expect(c.diagnostics.find((d) => d.code === 'truncated').message).toBe(
-                'Showing the newest 2 of 9000 messages. Filter to see the rest.'
+                'Showing the newest 2 of 9,000 messages. Filter to see the rest.'
             );
             // Newest first, each message at its own cube row.
             expect(c.messages.map((m) => [m.body, m.rowIdx])).toEqual([
@@ -341,7 +341,7 @@ describe('normalize', () => {
             });
             expect(c.meta.truncatedTo).toBeNull();
             expect(c.diagnostics.find((d) => d.code === 'truncated').message).toBe(
-                'Showing 1 of 9000 messages. Filter to see the rest.'
+                'Showing 1 of 9,000 messages. Filter to see the rest.'
             );
         });
 
@@ -772,6 +772,35 @@ describe('rows that belong to one message', () => {
         expect(newest.diagnostics.find((d) => d.code === 'truncated').message).toBe(
             'Showing 2 messages from the newest 6 of 9 rows. Filter to see the rest.'
         );
+
+        const one = normalize({ layout: wideLayout({ qcy: 9000 }), rows: rows.slice(0, 1) });
+        expect(one.diagnostics.find((d) => d.code === 'truncated').message).toBe(
+            'Showing the oldest 1 of 9,000 messages. Filter to see the rest.'
+        );
+        const several = [rows[0], rows[2], rows[4]];
+        const single = normalize({ layout: wideLayout({ qcy: 9000 }), rows: several });
+        expect(single.diagnostics.find((d) => d.code === 'truncated').message).toBe(
+            'Showing 1 message from the oldest 3 of 9,000 rows. Filter to see the rest.'
+        );
+    });
+
+    it('groups the digits of every count in a banner, as the rest of the object does', () => {
+        /** The banner of a kind, over this many rows. */
+        const banner = (code, count, make) =>
+            normalize({
+                layout: wideLayout({ qcy: count }),
+                rows: Array.from({ length: count }, (_, i) => wideRow(make(i))),
+            }).diagnostics.find((d) => d.code === code)?.message;
+
+        expect(
+            banner('merged-bubbles', 1200, (i) => ({ id: `${i}`, elemId: i, text: 'a', dup: 2 }))
+        ).toMatch(/^1,200 bubble\(s\) combine more than one message\. /);
+        expect(
+            banner('ambiguous-message-id', 1201, (i) => ({ id: '7', elemId: 7, text: `${i}` }))
+        ).toMatch(/^1,200 message\(s\) share a Message ID with a different message /);
+        expect(
+            banner('null-message-id', 1200, (i) => ({ id: '-', elemId: -2, text: `${i}` }))
+        ).toMatch(/^1,200 message\(s\) have no Message ID, /);
     });
 
     it('gives every bubble a unique key, and the first bubble keeps its id', () => {
@@ -1263,6 +1292,16 @@ describe('phantom rows from linked tables', () => {
             rows: [row({ id: '5', elemId: 5, author: 'Ada', text: '', dup: 0 })],
         });
         expect(c.messages).toHaveLength(1);
+    });
+
+    it('groups the digits of how many phantom rows the limit was spent on', () => {
+        const c = normalize({
+            layout: makeLayout({ qcy: 9000 }),
+            rows: Array.from({ length: 1200 }, () => phantom()),
+        });
+        expect(c.diagnostics.find((d) => d.code === 'phantom-rows').message).toMatch(
+            /^1,200 loaded row\(s\) were not messages /
+        );
     });
 
     it('counts phantoms as loaded rows, so a complete load is not reported truncated', () => {

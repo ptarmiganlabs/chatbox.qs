@@ -435,7 +435,8 @@ A panel that was never typed into has no `chatbox.attrs` at all: not when its se
 other settings are saved through the panel.
 
 **Rule:** only a bag with no value in it, not even `''`, is a panel never filled in (`isBagUnset` in
-`src/qix/sync-attrs.js`). A bag of blanks is a panel that was emptied, and its blanks are written.
+`src/qix/sync-attrs.js`). A bag of blanks is a panel that was emptied, and its blanks are written. A cleared
+timestamp takes its sort with it (entry 37).
 _Guard: `test/unit/sync-attrs.test.js`._
 
 ## 35. Qlik's true is -1
@@ -467,13 +468,23 @@ which is time order only while ids rise with time. On a 0.4.0 server whose ids d
 Feb 3, Feb 5, Feb 3 from the top, and "the newest 1,000" were only the highest ids. Test data numbered in
 time order never shows it: on the lab, ChatBig's ids rise with its timestamps for all 12,000 rows.
 
+The sort then outlived its timestamp. Without a timestamp the sync left the sort alone, since it may have
+been set outside the panel, so clearing the field kept the messages in the order of an expression that no
+setting showed any more. And in a session that had sorted the object itself, saving another sort changed
+nothing on screen: a soft patch lies over the saved value until the session ends, whatever is saved under it.
+
 **Rule:** with a timestamp expression on the message id, the message id sorts by it, earliest first, in one
 criteria entry with the numeric sort, where the engine applies the expression first and the id only breaks
 ties (checked on the engine). The engine sorts, so the message limit keeps the newest messages, not the
 highest ids; a sort in the browser could only reorder rows the limit had already chosen. In edit mode
 `syncAttributeExpressions` saves the sort. Elsewhere `createTimeOrder` in `src/qix/time-order.js` applies
 it as a soft patch — session only, and allowed without edit rights, so a published app is sorted for every
-reader — once per object, before any row is read, and never in a snapshot. _Guard:
+reader — once per object, before any row is read, and never in a snapshot.
+
+When the timestamp goes, the sort goes back to the id's number: where the dimension still carries the
+timestamp it sorts by, and where the panel's field was cleared (entry 34) and the sort is of the kind the sync
+saves, which is what earlier builds left behind. Any other sort is left alone. Where the layout has
+`qHasSoftPatches`, the sync patches the sort softly as well as saving it (both checked on the engine). _Guard:
 `test/unit/time-order.test.js`, `test/unit/sync-attrs.test.js`._
 
 ## 38. One custom property was the font family and the font size at once
@@ -1441,3 +1452,27 @@ _Guard: `test/component/chatlog-keyboard.test.jsx`, on a stand-in for the list t
 to. jsdom does not work out the outline of a button or a link, so `outlineOf` in `test/helpers/stylesheet.js` weighs the rules.
 After a change, use real keys on a long conversation in Qlik Sense: **End** and **↑**, the wheel and **↓**, **Tab** through a message
 with a link, and the details' ×. Events that a script sends move no focus._
+
+## 76. The library's two lists are one component, and it goes on with the days it was given last
+
+**Timestamp (numeric)** was cleared in the property panel, and three of a conversation's seven messages were left, under the day
+headings that should have gone. Turning **Date separators** off did the same. So did a reader's selection that left only messages
+without a timestamp, and nothing on the screen said that some were missing.
+
+`react-virtuoso` exports `Virtuoso` and `GroupedVirtuoso`, and we draw the one or the other, depending on whether there are days to
+show. They are one component under two names. So React sees no other list when the days go, only other props, and keeps the one it
+has. The library sets what it is given and ignores what is gone, so the old `groupCounts` stayed in force. They count headings and
+messages together: a total of seven gave four headings and three messages.
+
+**Rule:** the two lists have a `key` each in `src/ui/ConversationList.jsx`, so that a list whose day headings come or go gets a new
+virtualizer.
+
+- **A new virtualizer starts at its top.** The reader is put back at their message, as after a selection, also when the messages are
+  the same as before.
+- **Not with `initialTopMostItemIndex`.** The library hides its rows until it has found that item, and a hidden row cannot take the
+  focus. The keyboard's message then lost it to the list.
+- **A stand-in for the library has to be one component too.** Ours wrapped the two exports in two, so React told them apart in the
+  tests, and only there.
+
+_Guard: "when the date separators go" in `test/component/chatlog.test.jsx`, on the library itself, and "the day headers" in
+`test/component/conversation-list.test.jsx`._

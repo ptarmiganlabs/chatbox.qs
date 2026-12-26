@@ -1,5 +1,6 @@
 /**
- * Human names for roles, shared by the property panel and the not-configured state.
+ * Human names for roles, as the object itself writes them: in the not-configured state, and in the reason
+ * whole conversations cannot be shown. The property panel's texts are in src/data.js.
  *
  * The author role is the same role in both conversation models, but people call
  * it something different in each — "Participant" when one dimension holds every

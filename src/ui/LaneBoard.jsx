@@ -329,7 +329,8 @@ export function LaneBoard({
             </>
         );
         // A lane with no value behind it — the one for messages without a conversation — has
-        // nothing to select, and neither has a thread dimension that is an expression.
+        // nothing to select. A thread dimension that is an expression has: its values are picked by
+        // the column, not by a field.
         if (picking === null || lane.elem < 0) {
             return (
                 <div className={styles.laneHeader} title={lane.label}>

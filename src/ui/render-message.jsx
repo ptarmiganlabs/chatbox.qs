@@ -13,6 +13,7 @@
  * session, that is a session-stealing XSS vector rather than a style choice.
  */
 import { formatRecipients } from '../chat/recipients';
+import { formatCount } from '../util/format';
 import BubbleBody, { InTabOrder } from './BubbleBody';
 import { routeClick } from './click-route';
 import HighlightedText from './HighlightedText';
@@ -65,7 +66,7 @@ export function initials(label) {
  * @param {?{max: number}} [props.kindChips] - How many of the message's kinds to show as chips above its
  *   text; null to show none.
  * @param {?Function} [props.onCopy] - Copies this message, from a button that appears on hover;
- *     null while the copy button is off, in an export, or in edit mode.
+ *     null while the copy button is off, and in an export.
  * @returns {object} The rendered row.
  */
 export function MessageRow({
@@ -291,7 +292,7 @@ export function MessageRow({
                         </InTabOrder>
                     ) : message.merged ? (
                         <div className={styles.bodyMissing}>
-                            {message.rowCount} messages share this Message ID, so{' '}
+                            {formatCount(message.rowCount)} messages share this Message ID, so{' '}
                             <code>Only()</code> returns nothing. Use a unique id, or{' '}
                             <code>Concat()</code> to show them together.
                         </div>
@@ -310,7 +311,9 @@ export function MessageRow({
                                 <span className={styles.badge}>{message.badge}</span>
                             ) : null}
                             {groupSize > 1 ? (
-                                <span className={styles.badge}>{groupSize} recipients</span>
+                                <span className={styles.badge}>
+                                    {formatCount(groupSize)} recipients
+                                </span>
                             ) : null}
                             {message.merged ? (
                                 <span className={styles.badge} title="Message ID is not unique">

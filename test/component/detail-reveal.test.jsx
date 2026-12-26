@@ -115,17 +115,20 @@ describe('DetailReveal', () => {
         expect(onClose).toHaveBeenCalled();
     });
 
-    it('explains a merged bubble in the detail too', () => {
+    it.each([
+        [3, /combines 3 messages/],
+        [12000, /combines 12,000 messages/],
+    ])('explains a merged bubble in the detail too: %i messages', (rowCount, text) => {
         render(
             <DetailReveal
-                message={msg({ merged: true, rowCount: 3 })}
+                message={msg({ merged: true, rowCount })}
                 messages={[msg()]}
                 index={0}
                 mode="pane"
                 onClose={vi.fn()}
             />
         );
-        expect(screen.getByText(/combines 3 messages/)).toBeInTheDocument();
+        expect(screen.getByText(text)).toBeInTheDocument();
     });
 
     describe('KPIs', () => {

@@ -3,8 +3,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 import ChatLog from '../../src/ui/ChatLog';
 import { ICONS } from '../../src/ui/controls';
+import styles from '../../src/ui/chat.module.css';
 import { AUTO_FONT_SIZE } from '../../src/highlight/settings';
 import { createConversationFinder } from '../../src/highlight/conversation-finder';
+import { applyCss, objectCss } from '../helpers/stylesheet';
 
 /** Wrap in the mock viewport Virtuoso needs to render rows in jsdom. */
 function Viewport({ children }) {
@@ -135,7 +137,10 @@ describe('ChatLog toolbar groups', () => {
         renderLog({ showSearch: false });
         expect(screen.queryByRole('search')).toBeNull();
         // The bar is still there for the text size, and takes no more room than that.
-        expect(screen.getByRole('combobox', { name: 'Text size' })).toBeTruthy();
+        const size = screen.getByRole('combobox', { name: 'Text size' });
+        expect(size).toBeTruthy();
+        const strip = size.closest(`.${styles.toolStrip}`);
+        expect([...strip.children].map((part) => part.className)).toEqual([styles.actions]);
     });
 });
 
@@ -277,6 +282,7 @@ describe('ChatLog with the conversation widened', () => {
     it('says it beneath the highlight summary rather than in its place', () => {
         // The two are wanted together: a keyword selected is exactly when a reader asks why the
         // other messages are there, and the summary is what says a keyword is selected at all.
+        applyCss(objectCss());
         renderWide({
             highlights: {
                 placement: {
@@ -291,10 +297,11 @@ describe('ChatLog with the conversation widened', () => {
                 styles: null,
             },
         });
-        expect(
-            screen.getByText('1 selected value \u00b7 1 highlight in 1 message')
-        ).toBeInTheDocument();
-        expect(screen.getByText('3 messages \u00b7 1 matching the selection')).toBeInTheDocument();
+        const summary = screen.getByText('1 selected value \u00b7 1 highlight in 1 message');
+        const shown = screen.getByText('3 messages \u00b7 1 matching the selection');
+        expect(summary.nextElementSibling).toBe(shown);
+        // Regression (#89): laid out as the footer of a message is, the two shared one row in small print.
+        expect(getComputedStyle(summary.parentElement).display).toBe('block');
     });
 
     it('offers the toggle pressed, and says why when the cube cannot be widened', () => {

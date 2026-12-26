@@ -12,6 +12,7 @@
  * lost to keyboard users.
  */
 import { formatRecipients } from '../chat/recipients';
+import { formatCount } from '../util/format';
 import styles from './chat.module.css';
 import HighlightedText from './HighlightedText';
 import { routeClick } from './click-route';
@@ -109,8 +110,8 @@ function DetailBody({ message, messages, index, showParticipant, quote = null })
         <div className={styles.detailBody}>
             {message.merged ? (
                 <div className={styles.detailWarning}>
-                    This bubble combines {message.rowCount} messages, because the Message ID is not
-                    unique.
+                    This bubble combines {formatCount(message.rowCount)} messages, because the
+                    Message ID is not unique.
                 </div>
             ) : null}
 

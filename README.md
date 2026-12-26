@@ -126,7 +126,7 @@ are kept follows what is shown first:
 - A reader's **Show newest first** in the bar counts as the order too: flipping it past the limit reads
   the other end of the cube. Within the limit every row is already read, and the flip is immediate.
 
-A banner says which, e.g. **Showing the newest 5000 of 9000 messages. Filter to see the rest.** Where the
+A banner says which, e.g. **Showing the newest 5,000 of 9,000 messages. Filter to see the rest.** Where the
 limit falls part-way through a message's rows — one per recipient — its details say some recipients may
 be missing.
 

@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import {
     createTimeOrder,
     isSortedBy,
+    isTimeSort,
     messageIdColumnOf,
+    messageIdSortCriteria,
     timeSortCriteria,
     timestampExpressionOf,
 } from '../../src/qix/time-order';
@@ -83,6 +85,39 @@ describe('isSortedBy', () => {
         ).toBe(false);
         expect(isSortedBy(messageId({ sort: timeSortCriteria('Min([Other])') }), TS)).toBe(false);
         expect(isSortedBy(messageId({ sort: timeSortCriteria('') }), '')).toBe(false);
+    });
+});
+
+describe('isTimeSort', () => {
+    it('knows a sort by a timestamp, whichever it is, as saved and as patched', () => {
+        const saved = {
+            qSortByState: 0,
+            qSortByFrequency: 0,
+            qSortByNumeric: 1,
+            qSortByAscii: 0,
+            qSortByLoadOrder: 0,
+            qSortByExpression: 1,
+            qExpression: { qv: 'Min([Other])' },
+            qSortByGreyness: 0,
+        };
+        expect(isTimeSort(messageId({ sort: [saved] }))).toBe(true);
+        expect(isTimeSort(messageId({ sort: timeSortCriteria(TS) }))).toBe(true);
+    });
+
+    it('takes no other sort for one', () => {
+        const [byTime] = timeSortCriteria(TS);
+        for (const sort of [
+            messageIdSortCriteria(),
+            [{ qSortByAscii: 1 }],
+            timeSortCriteria(''),
+            [{ ...byTime, qSortByExpression: -1 }],
+            [{ ...byTime, qSortByNumeric: 0 }],
+            [byTime, { qSortByAscii: 1 }],
+            [],
+        ]) {
+            expect(isTimeSort(messageId({ sort })), JSON.stringify(sort)).toBe(false);
+        }
+        expect(isTimeSort(undefined)).toBe(false);
     });
 });
 

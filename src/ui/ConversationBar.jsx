@@ -212,22 +212,25 @@ export function ConversationBar({
 }) {
     const hasActions = find !== null || keywords !== null || lanes !== null || view !== null;
     if (!info && !hasActions && entries.length === 0) return null;
+    const lines = [info, widened].filter(Boolean);
     return (
         <div className={styles.bar}>
             {info || hasActions ? (
                 <div className={styles.toolStrip}>
-                    <div className={styles.meta}>
-                        {[info, widened].filter(Boolean).map((line) => (
-                            <p
-                                key={line.text}
-                                className={styles.summary}
-                                title={line.text}
-                                data-level={line.level}
-                            >
-                                {line.text}
-                            </p>
-                        ))}
-                    </div>
+                    {lines.length > 0 ? (
+                        <div className={styles.summaries}>
+                            {lines.map((line) => (
+                                <p
+                                    key={line.text}
+                                    className={styles.summary}
+                                    title={line.text}
+                                    data-level={line.level}
+                                >
+                                    {line.text}
+                                </p>
+                            ))}
+                        </div>
+                    ) : null}
                     {hasActions ? (
                         <div className={styles.actions}>
                             {find ? (

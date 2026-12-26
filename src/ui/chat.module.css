@@ -840,9 +840,10 @@
     min-width: 0;
 }
 
-/* What the object says about these highlights. It takes the room the groups leave and gives way
-   first: a summary cut off with an ellipsis costs less than a button that cannot be read. */
-.meta {
+/* What the object says about these highlights, and under it what a widened conversation shows. It takes
+   the room the groups leave and gives way first: a summary cut off with an ellipsis costs less than a
+   button that cannot be read. */
+.summaries {
     flex: 1 1 13em;
     min-width: 0;
 }

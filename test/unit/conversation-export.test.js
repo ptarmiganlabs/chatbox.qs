@@ -84,12 +84,12 @@ describe('conversationText', () => {
             diagnostics: [
                 {
                     code: 'truncated',
-                    message: 'Showing 3 of 12000 messages. Filter to see the rest.',
+                    message: 'Showing 3 of 12,000 messages. Filter to see the rest.',
                 },
             ],
         };
         expect(conversationText(cut).split('\n').slice(0, 3)).toEqual([
-            'Showing 3 of 12000 messages. Filter to see the rest.',
+            'Showing 3 of 12,000 messages. Filter to see the rest.',
             '',
             dayKey(MESSAGES[0].ts),
         ]);

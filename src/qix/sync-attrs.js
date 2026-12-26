@@ -22,7 +22,14 @@
 import logger from '../util/logger';
 import { ATTR_ORDER } from '../ext/metadata-section';
 import { ROLES, conversationModelOf, resolveRoles } from './column-map';
-import { isSortedBy, timeSortCriteria, timestampExpressionOf } from './time-order';
+import { ATTR_IDS } from './attr-map';
+import {
+    isSortedBy,
+    isTimeSort,
+    messageIdSortCriteria,
+    timeSortCriteria,
+    timestampExpressionOf,
+} from './time-order';
 
 /**
  * Read one value from the `chatbox.attrs` bag as the formula it holds.
@@ -115,6 +122,16 @@ export function hasConfiguredExpressions(current) {
 }
 
 /**
+ * Report whether a metadata field has ever held a value. Clearing it leaves '' behind.
+ *
+ * @param {*} value - One value from the bag in the object properties.
+ * @returns {boolean} True for a value, and for a field that was cleared.
+ */
+function hasHeldValue(value) {
+    return typeof value === 'string' || (value !== null && typeof value === 'object');
+}
+
+/**
  * Report whether the panel has never held a metadata value.
  *
  * On Qlik Sense May 2026, an object whose metadata fields were never typed into
@@ -129,9 +146,32 @@ export function hasConfiguredExpressions(current) {
  */
 export function isBagUnset(attrs) {
     if (!attrs || typeof attrs !== 'object') return true;
-    return !Object.values(attrs).some(
-        (value) => typeof value === 'string' || (value !== null && typeof value === 'object')
-    );
+    return !Object.values(attrs).some(hasHeldValue);
+}
+
+/**
+ * Work out the sort to save on the message id, where the one it has is not right.
+ *
+ * With a timestamp the messages sort by it. Without one the sort is left as it is, since it may have been set
+ * outside the panel — unless it is the sort of a timestamp that is gone, which would keep the messages in the
+ * order of an expression that is nowhere to be seen any more. Either of two things tells it: the dimension
+ * still carries that timestamp, and this run takes it away; or the panel's field was cleared, and the sort is
+ * of the kind this sync saves. The second is an object whose field was cleared by an earlier build, which left
+ * the sort behind.
+ *
+ * @param {object} dimension - The message-id dimension, from the object properties.
+ * @param {string} expression - The timestamp expression this run leaves on it; '' for none.
+ * @param {object} [attrs] - The `chatbox.attrs` bag from the object properties.
+ * @returns {?object[]} The `qSortCriterias` to save, or null to leave the sort as it is.
+ */
+function sortToSave(dimension, expression, attrs) {
+    if (expression) return isSortedBy(dimension, expression) ? null : timeSortCriteria(expression);
+    const field = attrs?.[ATTR_IDS.TS];
+    const cleared = hasHeldValue(field) && formulaOf(field).trim() === '';
+    const leftBehind =
+        isSortedBy(dimension, timestampExpressionOf(dimension)) ||
+        (cleared && isTimeSort(dimension));
+    return leftBehind ? messageIdSortCriteria() : null;
 }
 
 /**
@@ -153,7 +193,12 @@ function replacePatch(qPath, value) {
  * puts the messages in time order.
  *
  * The sort follows the timestamp the dimension ends up with, whether the panel set it or it was set
- * outside the panel (src/qix/time-order.js). Without a timestamp the sort is left as it is.
+ * outside the panel (src/qix/time-order.js). Without a timestamp the sort is left as it is, unless it is by
+ * a timestamp that was cleared (see {@link sortToSave}).
+ *
+ * Before the sheet was edited, the session may have sorted the messages itself (`createTimeOrder`), with a
+ * soft patch that lies over whatever is saved until the sheet is loaded again. The sort is then patched
+ * softly too, or a change to it would not be seen.
  *
  * Both go in as patches on the two paths this owns. Writing back the whole properties object would
  * make every render in edit mode an authority on every property, and send one read moments earlier —
@@ -198,19 +243,17 @@ export async function syncAttributeExpressions({ model, layout, canEdit }) {
         const expression = timestampExpressionOf({
             qAttributeExpressions: keep ? dimension.qAttributeExpressions : desired,
         });
-        const resort = Boolean(expression) && !isSortedBy(dimension, expression);
+        const sort = sortToSave(dimension, expression, attrs);
 
         const dimensionPath = `/qHyperCubeDef/qDimensions/${idColumn.col}`;
         const patches = [];
         if (!keep) patches.push(replacePatch(`${dimensionPath}/qAttributeExpressions`, desired));
-        if (resort) {
-            patches.push(
-                replacePatch(`${dimensionPath}/qDef/qSortCriterias`, timeSortCriteria(expression))
-            );
-        }
+        const resort = sort ? replacePatch(`${dimensionPath}/qDef/qSortCriterias`, sort) : null;
+        if (resort) patches.push(resort);
         if (!patches.length) return false;
 
         await model.applyPatches(patches, false);
+        if (resort && layout.qHasSoftPatches) await model.applyPatches([resort], true);
         logger.debug('synced attribute expressions and time order onto the message-id dimension');
         return true;
     } catch (err) {
