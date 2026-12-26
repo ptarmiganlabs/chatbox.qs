@@ -1,3 +1,16 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#62, in v1.2 only: the other lines do not make tables fit, which took the time.
+Goran asked on 2026-12-26 for it to go to production without a stop at the preview (ptarmiganlabs/chatbox.qs-docs#64), so
+he had not seen the pages when this was written. His merge of the pull request that files this draft is the approval.
+Pages: Using Chatbox.qs, "Long conversations", which now says what the setting does when it is off, with a 1.2.4 note.
+Troubleshooting, a new entry, "The sheet does not respond for a while".
+Corrected on the way: the half minute was measured with pictures in the tables. Without them it was 17 seconds. The page gives
+both.
+Checked again for the pages, in Chrome with scrollbars as wide as Qlik Sense's: 200 tables in three conversations keep a test
+page busy for 0.03 seconds with 1.2.1, 10 with 1.2.2 and 1.2.3, and 0.1 with 1.2.4.
+Left out: that exports were not held up.
+-->
+
 # Many tables no longer hold up a conversation that is drawn in full
 
 _Requires Chatbox.qs 1.2.4 or later._

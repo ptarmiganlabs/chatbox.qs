@@ -1,3 +1,17 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#61, in v1.2 only: no other line has a version with this fault.
+Goran asked on 2026-12-26 for it to go to production without a stop at the preview (ptarmiganlabs/chatbox.qs-docs#64), so
+he had not seen the pages when this was written. His merge of the pull request that files this draft is the approval.
+Pages: Troubleshooting, a new entry, "A table in an export covers the conversation beside it". Copying and exporting, "How it
+looks", in the 1.2.3 note.
+Corrected on the way: Copying and exporting said that a table in an export looks as in the object from 1.2.2 on. For messages
+on the right that is true from 1.2.3 on.
+Checked again for the pages, in Chrome: with three conversations, a table with five columns on the right is 454 to 509 pixels
+wide in exports of 1.2.2, over the conversation beside it, and 184 in those of 1.2.3 and 1.2.4. It fits on a sheet and in a
+snapshot with 1.2.2 too.
+Left out: that the message is also wider than it should be when one conversation is exported.
+-->
+
 # Tables in messages on the right fit in exports
 
 _Requires Chatbox.qs 1.2.3 or later._
