@@ -31,6 +31,7 @@ vi.mock('react-virtuoso', async (importOriginal) => {
 const { VirtuosoMockContext } = await import('react-virtuoso');
 const { default: ChatLog } = await import('../../src/ui/ChatLog');
 const { buildBoard } = await import('../../src/chat/lanes');
+const { applyCss, objectCss } = await import('../helpers/stylesheet');
 
 /** Wrap in the mock viewport Virtuoso needs to render rows in jsdom. */
 function Viewport({ children }) {
@@ -137,6 +138,21 @@ describe('ChatLog with conversations side by side, scrolling linked', () => {
             screen.getByRole('list', { name: 'Conversations side by side, 6 messages' })
         ).toBeInTheDocument();
         expect(virtuoso.props.totalCount).toBe(3);
+    });
+
+    const SNAPSHOT = { snapshotData: { chatbox: { firstVisibleIndex: 0, openId: null } } };
+    it.each([
+        ['the messages near the reader', {}, 'stable'],
+        ['every message', { settings: { ...settings, virtualize: false } }, 'stable'],
+        ['a snapshot, which does not scroll', { layout: SNAPSHOT }, 'auto'],
+    ])('keeps the headers as wide as the rows, beside a scrollbar: %s', (_, props, gutter) => {
+        applyCss(objectCss());
+        const { container } = renderLanes(props);
+        const headers = container.querySelector('[data-lane]').parentElement;
+        const list = screen.getByRole('list');
+        const scroller = list.querySelector('[data-virtuoso-scroller]') ?? list;
+        const free = (element) => getComputedStyle(element).getPropertyValue('scrollbar-gutter');
+        expect([headers, scroller].map(free)).toEqual([gutter, gutter]);
     });
 
     it('leaves a cell blank where its lane has no message in the row', () => {

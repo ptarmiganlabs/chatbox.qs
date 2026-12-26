@@ -470,6 +470,7 @@
     background: rgb(0 0 0 / 6%);
 }
 
+/* Safari would let the scrollbar cover what is below: see code-blocks.js. */
 .bodyMarkdown pre {
     margin: 0 0 0.4em;
     padding: 6px 8px;
@@ -1279,15 +1280,14 @@ button.laneHeader:focus-visible {
     min-height: 0;
 }
 
-/* Linked scrolling: the lanes are the columns of one list of rows. The headers reserve the gutter the
-   scroller's scrollbar takes, and the ruler's width when it shows, so their columns line up with the
-   rows' cells. */
+/* Linked scrolling: the lanes are the columns of one list of rows. The headers keep free what the list's
+   scrollbar takes, which LaneBoard.jsx sets on both, and the ruler's width when it shows, so their columns
+   line up with the rows' cells. Only what can scroll, or is cut like this, has a gutter for a scrollbar. */
 .laneHeaders {
     flex: none;
     display: grid;
     grid-template-columns: repeat(var(--cqs-lanes, 1), minmax(0, 1fr));
     overflow: hidden;
-    scrollbar-gutter: stable;
 }
 
 .laneHeaders[data-ruler='true'] {

@@ -397,6 +397,9 @@ export function LaneBoard({
     if (board.rows) {
         const { rows, laneOf, lanes } = board;
         const ruler = renderRuler?.(null) ?? null;
+        // The scrollbar takes its width from the rows. The list keeps that width free whether it scrolls or not,
+        // and so do the headers, so that their columns line up. A snapshot has no list that scrolls.
+        const gutter = live ? { scrollbarGutter: 'stable' } : null;
         /**
          * Render a row: a cell per lane, holding the lane's message in the row or nothing.
          *
@@ -426,7 +429,11 @@ export function LaneBoard({
                 style={{ '--cqs-lanes': String(lanes.length) }}
             >
                 {captionLine}
-                <div className={styles.laneHeaders} data-ruler={ruler ? 'true' : undefined}>
+                <div
+                    className={styles.laneHeaders}
+                    style={gutter}
+                    data-ruler={ruler ? 'true' : undefined}
+                >
                     {lanes.map((lane, number) => (
                         <section key={lane.key} aria-label={lane.label} data-lane={number}>
                             {head(lane, number)}
@@ -448,8 +455,7 @@ export function LaneBoard({
                         onKeyDown={onKeyDown}
                         onRange={onRange}
                         context={{ lane: 'linked' }}
-                        // The headers above reserve the same gutter, so their columns line up with the rows.
-                        scrollerStyle={{ scrollbarGutter: 'stable' }}
+                        scrollerStyle={gutter}
                     />
                     {ruler}
                 </div>
