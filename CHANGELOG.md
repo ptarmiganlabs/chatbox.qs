@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.2.8](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.7...chatbox-qs-v1.2.8) (2026-12-27)
+
+
+### Bug Fixes
+
+* follow changes to the object with whole conversations on ([71322a0](https://github.com/ptarmiganlabs/chatbox.qs/commit/71322a069af0d8f7720a8c56b9e6cf4bb5eb2345))
+* keep the text size picked in the bar when a selection leaves no messages ([85a60e7](https://github.com/ptarmiganlabs/chatbox.qs/commit/85a60e7bdc1b35af60bd2021032455ea2f8790d4))
+* put the messages back in Message ID order when the timestamp is cleared ([15a411c](https://github.com/ptarmiganlabs/chatbox.qs/commit/15a411c3ac130fc3630c860295fbd87957f6740c))
+* show every message when the date separators go ([40b3558](https://github.com/ptarmiganlabs/chatbox.qs/commit/40b355802723a141d33434b8d56889408be26b4f))
+* show the bar's two lines one under the other, in the bar's size ([8801098](https://github.com/ptarmiganlabs/chatbox.qs/commit/8801098c65ef4f235ea17170b091e5feacb1c889))
+* show the selection made with whole conversations on, not the one before ([a9aad25](https://github.com/ptarmiganlabs/chatbox.qs/commit/a9aad25ac3d888dddea0be7f57368335984265bd))
+* write every count with separators, and count rows while they load ([2f6d704](https://github.com/ptarmiganlabs/chatbox.qs/commit/2f6d7048794aa66fb5aef0fcfa647150d51d6818))
+
+
+### Documentation
+
+* correct three comments that said something else than the code ([90673e4](https://github.com/ptarmiganlabs/chatbox.qs/commit/90673e43f6b5d58b064c54efd4dce84fd094288d))
+* file the two drafts on the keyboard, whose pages are live ([85f1d95](https://github.com/ptarmiganlabs/chatbox.qs/commit/85f1d95ea563489c3fc807a72ac270e646bafa89))
+* say when a cleared timestamp shows with whole conversations on ([d018fd7](https://github.com/ptarmiganlabs/chatbox.qs/commit/d018fd70b0220871d132e8010f8f8922d61175dc))
+
 ## [1.2.7](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.6...chatbox-qs-v1.2.7) (2026-12-26)
 
 
