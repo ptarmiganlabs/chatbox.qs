@@ -62,6 +62,9 @@ const statesEmptied = new Set();
  */
 const statesPending = new Map();
 
+/** What each widened cube was made from, as text: how it is told that the object has changed since. */
+const madeFrom = new WeakMap();
+
 /**
  * Tell whether a refusal means the state is already there.
  *
@@ -292,25 +295,44 @@ export function widenedDefinition({ cube, stateName, gate }) {
 }
 
 /**
- * Create the widened cube beside the object.
+ * Create the widened cube beside the object, unless the one there is still what the object holds.
+ *
+ * A copy does not change when the object does: another measure, another dimension or a new badge would
+ * not show until the copy was made again. No layout says that it was the properties that changed, and a
+ * measure with a label looks the same in it whatever its expression, so the definitions are compared
+ * (GOTCHAS 78).
  *
  * @param {object} request - What to create it from.
  * @param {object} request.app - The app handle.
  * @param {object} request.model - The object's model.
  * @param {?string} request.stateName - The session alternate state.
  * @param {object} request.gate - From `buildContextGate`.
+ * @param {?object} [request.current] - The widened cube there is, if there is one.
  * @param {object} [request.logger] - Where a refusal is reported.
- * @returns {Promise<?object>} The session object, or null when it could not be created.
+ * @returns {Promise<?object>} The session object: `current` where nothing has changed since it was made,
+ *     and null when it could not be created.
  */
-export async function createWidened({ app, model, stateName, gate, logger }) {
+export async function createWidened({ app, model, stateName, gate, current = null, logger }) {
     try {
         // Effective, not stored: the time order is a soft patch in an app nobody can edit, and a
         // copy made from the stored cube would show the messages in the message id's order.
-        const props = await model.getEffectiveProperties();
-        const definition = widenedDefinition({ cube: props?.qHyperCubeDef, stateName, gate });
+        const props = await model.getEffectiveProperties().catch((error) => {
+            if (!current) throw error;
+            logger?.warn?.(
+                'whole conversations: could not look whether the object has changed:',
+                error
+            );
+        });
+        // Not knowing is no reason to let go of the cube there is.
+        if (!props) return current;
+        const definition = widenedDefinition({ cube: props.qHyperCubeDef, stateName, gate });
         // A decision of our own, not a refusal: the state is still there and still empty.
         if (!definition) return null;
-        return await app.createSessionObject(definition);
+        const text = JSON.stringify(definition);
+        if (current && madeFrom.get(current) === text) return current;
+        const object = await app.createSessionObject(definition);
+        madeFrom.set(object, text);
+        return object;
     } catch (error) {
         // The engine refused, so what it holds is no longer what the memo says it holds — the
         // likeliest reason being a session that was replaced, taking its session states with it.
@@ -318,6 +340,24 @@ export async function createWidened({ app, model, stateName, gate, logger }) {
         // on a path that has already failed, and is the only way back from a dead session.
         forgetState(stateName);
         logger?.warn?.('whole conversations: the widened cube could not be created:', error);
+        return null;
+    }
+}
+
+/**
+ * Read what a widened cube holds now.
+ *
+ * Qlik's client answers with one and the same layout object for as long as the cube lives, and brings
+ * that object up to date. The rows on the screen are told from the rows wanted by the layout they were
+ * read for, and that would then never differ, so every answer becomes an object of its own (GOTCHAS 77).
+ *
+ * @param {object} object - The session object.
+ * @returns {Promise<?object>} Its layout, or null when the engine gave none.
+ */
+export async function readWidened(object) {
+    try {
+        return { ...(await object.getLayout()) };
+    } catch {
         return null;
     }
 }

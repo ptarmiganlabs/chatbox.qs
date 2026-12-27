@@ -34,6 +34,7 @@ import { buildContextGate, gateDimensionExpression, gateProblemText } from './qi
 import {
     createWidened,
     ensureState,
+    readWidened,
     releaseWidened,
     repairStoredGate,
 } from './qix/whole-conversations';
@@ -291,7 +292,9 @@ export default function supernova(galaxy) {
             }
             // Whole conversations: the reader's own choice, null while they follow the setting,
             // and the widened cube beside the object's own. The version is bumped when that cube
-            // appears, changes or goes, which is what fetches the rows again.
+            // appears, changes or goes, which is what fetches the rows again. `signature` and `gate`
+            // are what was last asked for, `asks` counts the times it was; `making` says that a cube
+            // is being made, and `owed` that one is due once a selection is confirmed or cancelled.
             const [wholePicked, setWholePicked] = useState(null);
             const [widenedVersion, setWidenedVersion] = useState(0);
             // The lane headers picked in the selection session that is still open. Sense shows
@@ -300,6 +303,10 @@ export default function supernova(galaxy) {
             const [pickedLanes, setPickedLanes] = useState(null);
             const wholeRef = useRef({
                 signature: '',
+                gate: null,
+                asks: 0,
+                making: false,
+                owed: false,
                 stateName: null,
                 from: null,
                 repaired: false,
@@ -345,12 +352,145 @@ export default function supernova(galaxy) {
                     setWidenedVersion((version) => version + 1);
                     return;
                 }
-                try {
-                    wholeRef.current.layout = await object.getLayout();
-                } catch {
-                    wholeRef.current.layout = null;
+                const layout = await readWidened(object);
+                // Another cube may have taken its place meanwhile, and has a layout of its own.
+                if (wholeRef.current.object === object) wholeRef.current.layout = layout;
+                setWidenedVersion((version) => version + 1);
+            };
+
+            /**
+             * Make the widened cube that was last asked for, and put it in the place of the one before.
+             *
+             * The one before stays until the new one can be read. Let go first, the reader would be
+             * shown the strict conversation in between, at every change a developer makes.
+             *
+             * @returns {Promise<void>} Resolves once it is in place, or was not needed.
+             */
+            const makeWidened = async () => {
+                const held = wholeRef.current;
+                const { signature, gate } = held;
+                /**
+                 * Report whether the cube there is has to stay for now.
+                 *
+                 * Another in its place would take the board from under a reader who is choosing, as its
+                 * answer to the selection would (GOTCHAS 49).
+                 *
+                 * @returns {boolean} True when there is one, and a selection is open.
+                 */
+                const mustWait = () => Boolean(held.object && selections?.isActive?.());
+                if (mustWait()) {
+                    held.owed = true;
+                    return;
+                }
+                held.stateName =
+                    held.stateName ??
+                    (await ensureState({ app, objectId: staleLayout?.qInfo?.qId, logger }));
+                const current = held.object;
+                const object = await createWidened({
+                    app,
+                    model,
+                    stateName: held.stateName,
+                    gate,
+                    current,
+                    logger,
+                });
+                // Still what the object holds. If it was let go meanwhile, an ask since then sees to it.
+                if (object && object === current) return;
+                // The state this object remembered may be one the engine no longer has;
+                // `createWidened` has already forgotten it where that is why it failed,
+                // and the ask is cheap where it is not.
+                if (!object) held.stateName = null;
+
+                let missed = false;
+                // Its own changes matter: a selection changes which conversations are in
+                // scope without changing the object's own cube at all.
+                /**
+                 * Read the widened cube again when the engine says it changed.
+                 *
+                 * @returns {Promise<void>} Resolves once the rows are asked for.
+                 */
+                const onChanged = async () => {
+                    if (held.object !== object) {
+                        missed = true;
+                        return;
+                    }
+                    // Not while the reader is still choosing. Nebula freezes the object's
+                    // own layout in the modal state so a chart does not redraw from under
+                    // the pointer; the widened cube is a different object and is not
+                    // frozen, so a first lane header picked would take the others off the
+                    // board before a second could be picked. The board waits, as the rest
+                    // of the object does, and catches up when the selection is confirmed
+                    // or cancelled.
+                    if (selections?.isActive?.()) {
+                        held.stalled = true;
+                        return;
+                    }
+                    await refreshWidened(object);
+                };
+                let layout = null;
+                if (object && held.signature === signature) {
+                    object.on('changed', onChanged);
+                    layout = await readWidened(object);
+                }
+                // Asked for something else since, or for nothing.
+                if (held.signature !== signature) {
+                    await releaseWidened({ app, object, logger });
+                    return;
+                }
+                // The reader began to choose while it was being made.
+                if (mustWait()) {
+                    held.owed = true;
+                    await releaseWidened({ app, object, logger });
+                    return;
+                }
+                const released = detachWidened();
+                if (object) {
+                    Object.assign(held, { object, layout, onChanged });
+                } else {
+                    // A mode that was asked for and did not happen says so. It used to
+                    // leave the toggle pressed over a conversation that had not widened,
+                    // which reads as a button that does nothing.
+                    setNotice({
+                        level: 'error',
+                        text: 'Whole conversations: the engine would not read the conversation in a state of its own',
+                        id: ++noticeIdRef.current,
+                    });
                 }
                 setWidenedVersion((version) => version + 1);
+                if (missed) await refreshWidened(object);
+                await released;
+            };
+
+            /**
+             * Have the widened cube be what whole conversations and the object ask for now.
+             *
+             * One at a time, and the last ask counts: an ask made while a cube is on its way is taken
+             * up when that one is there. Two at once would each make one, and the slower of them, which
+             * need not be the later, would stay.
+             *
+             * @param {string} signature - The gate's expression; '' when no cube is to be there.
+             * @param {object} gate - From `buildContextGate`.
+             * @returns {Promise<void>} Resolves once it is what was asked for, or another ask sees to it.
+             */
+            const askForWidened = async (signature, gate) => {
+                const held = wholeRef.current;
+                Object.assign(held, { signature, gate, asks: held.asks + 1, owed: false });
+                if (signature === '') {
+                    await detachWidened();
+                    setWidenedVersion((version) => version + 1);
+                    return;
+                }
+                if (held.making) return;
+                held.making = true;
+                try {
+                    let taken;
+                    do {
+                        taken = held.asks;
+                        await makeWidened();
+                    } while (held.asks !== taken && held.signature !== '');
+                } finally {
+                    held.making = false;
+                }
             };
 
             // How far down the ranking the lanes shown start. The reader steps it; it is never
@@ -522,6 +662,54 @@ export default function supernova(galaxy) {
                               setOrderPicked(pickOrder(storedSettings.order, flipOrder(order)));
                           },
                       };
+
+            /**
+             * Work out what whole conversations asks for, as the object and the reader have it now.
+             *
+             * By the object's own layout, never by the widened one's: after a change to a dimension, that
+             * one still has the field from before.
+             *
+             * @param {object} toolSettings - From `readTextToolSettings`.
+             * @returns {{gate: object, chosen: boolean, signature: string}} The gate; whether the mode is
+             *     chosen; and the gate's expression, '' when no widened cube is to be there.
+             */
+            const wholeAsk = (toolSettings) => {
+                const { byRole } = resolveRoles(staleLayout, settings.roles, {
+                    conversationModel: conversationModelOf(settings),
+                });
+                const gate = buildContextGate(byRole, {
+                    highlightField: toolSettings.highlight.field,
+                    categoryField: toolSettings.category.field,
+                    // The state as the layout reports it, which is the one the object reads in.
+                    objectState: stateNameOf(staleLayout),
+                });
+                // Chosen is all it takes. There was a short-circuit here that skipped widening
+                // while nothing was selected, on the grounds that the widened cube would then hold
+                // exactly what the object's own does and its gate is an Aggr over every message in
+                // the app. It bought about 80 ms on a 12,000-message app and cost the invariant
+                // everything else rests on: that choosing the mode means the cube exists. Without
+                // it the first lane header picked was itself the selection that brought the cube
+                // into being, and whether the mode engaged at all came to depend on reading the
+                // selection state out of a layout correctly. Both are worse than the 80 ms.
+                const chosen =
+                    (wholePicked ?? toolSettings.wholeConversations) && !isSnapshot(staleLayout);
+                return {
+                    gate,
+                    chosen,
+                    signature: chosen && !gate.problem ? gateDimensionExpression(gate) : '',
+                };
+            };
+
+            // The widened cube is a copy, and stays as it is when the object changes. A new layout may be
+            // a selection, which both cubes follow by themselves, or a change to the object, and does not
+            // say which. So the copy is compared with the object each time, beside the reading of the
+            // rows: nearly always nothing has changed, and no reader waits for the answer (GOTCHAS 78).
+            useEffect(() => {
+                const held = wholeRef.current;
+                if (!staleLayout?.qHyperCube || !(held.object || held.making)) return;
+                const { signature, gate } = wholeAsk(readTextToolSettings(settings));
+                askForWidened(signature, gate);
+            }, [staleLayout]);
 
             // Reconcile the panel's metadata expressions into the cube. The panel
             // cannot bind to the hypercube directly without manufacturing an
@@ -885,87 +1073,14 @@ export default function supernova(galaxy) {
                     refreshWidened(wholeRef.current.object);
                 }
 
-                const gate = buildContextGate(byRole, {
-                    highlightField: toolSettings.highlight.field,
-                    categoryField: toolSettings.category.field,
-                    // The state as the layout reports it, which is the one the object reads in.
-                    objectState: stateNameOf(staleLayout),
-                });
-                // Chosen is all it takes. There was a short-circuit here that skipped widening
-                // while nothing was selected, on the grounds that the widened cube would then hold
-                // exactly what the object's own does and its gate is an Aggr over every message in
-                // the app. It bought about 80 ms on a 12,000-message app and cost the invariant
-                // everything else rests on: that choosing the mode means the cube exists. Without
-                // it the first lane header picked was itself the selection that brought the cube
-                // into being, and whether the mode engaged at all came to depend on reading the
-                // selection state out of a layout correctly. Both are worse than the 80 ms.
-                const wholeChosen =
-                    (wholePicked ?? toolSettings.wholeConversations) && !isSnapshot(staleLayout);
-                const signature = wholeChosen && !gate.problem ? gateDimensionExpression(gate) : '';
-                if (signature !== wholeRef.current.signature) {
-                    wholeRef.current.signature = signature;
+                const { gate, chosen: wholeChosen, signature } = wholeAsk(toolSettings);
+                const { owed } = wholeRef.current;
+                if (
+                    signature !== wholeRef.current.signature ||
+                    (owed && !selections?.isActive?.())
+                ) {
                     // Fire and forget: the widened cube arriving bumps a version, which fetches.
-                    (async () => {
-                        await detachWidened();
-                        if (signature === '' || wholeRef.current.signature !== signature) {
-                            setWidenedVersion((version) => version + 1);
-                            return;
-                        }
-                        wholeRef.current.stateName =
-                            wholeRef.current.stateName ??
-                            (await ensureState({ app, objectId: staleLayout?.qInfo?.qId, logger }));
-                        const object = await createWidened({
-                            app,
-                            model,
-                            stateName: wholeRef.current.stateName,
-                            gate,
-                            logger,
-                        });
-                        if (!object || wholeRef.current.signature !== signature) {
-                            await releaseWidened({ app, object, logger });
-                            // The state this object remembered may be one the engine no longer has;
-                            // `createWidened` has already forgotten it where that is why it failed,
-                            // and the ask is cheap where it is not.
-                            if (!object) wholeRef.current.stateName = null;
-                            // A mode that was asked for and did not happen says so. It used to
-                            // leave the toggle pressed over a conversation that had not widened,
-                            // which reads as a button that does nothing.
-                            if (!object && wholeRef.current.signature === signature) {
-                                setNotice({
-                                    level: 'error',
-                                    text: 'Whole conversations: the engine would not read the conversation in a state of its own',
-                                    id: ++noticeIdRef.current,
-                                });
-                            }
-                            setWidenedVersion((version) => version + 1);
-                            return;
-                        }
-                        // Its own changes matter: a selection changes which conversations are in
-                        // scope without changing the object's own cube at all.
-                        /**
-                         * Read the widened cube again when the engine says it changed.
-                         *
-                         * @returns {Promise<void>} Resolves once the rows are asked for.
-                         */
-                        const onChanged = async () => {
-                            // Not while the reader is still choosing. Nebula freezes the object's
-                            // own layout in the modal state so a chart does not redraw from under
-                            // the pointer; the widened cube is a different object and is not
-                            // frozen, so a first lane header picked would take the others off the
-                            // board before a second could be picked. The board waits, as the rest
-                            // of the object does, and catches up when the selection is confirmed
-                            // or cancelled.
-                            if (selections?.isActive?.()) {
-                                wholeRef.current.stalled = true;
-                                return;
-                            }
-                            await refreshWidened(object);
-                        };
-                        object.on('changed', onChanged);
-                        wholeRef.current.onChanged = onChanged;
-                        wholeRef.current.object = object;
-                        await refreshWidened(object);
-                    })();
+                    askForWidened(signature, gate);
                 }
                 // Whether the rows on screen are the widened ones, which is what the summary in the
                 // bar describes — not whether the mode is still chosen. Turning it off clears the
