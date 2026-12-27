@@ -1,3 +1,12 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#71, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Pages: Troubleshooting, in all four lines, since every version since 0.6.0 has the fault: a new entry, "A change in the property panel
+does not show". Whole conversations, v1.2 only, "Turning it on": the 1.2.8 box mentions it.
+Added on the pages: turning Show whole conversations off and on in the property panel helps too, not only the button in the bar. Both
+were tried on the source of 0.6.0, 0.6.5, 1.0.1, 1.1.0 and 1.2.7.
+-->
+
 # Changes in the property panel show with whole conversations on
 
 _Requires Chatbox.qs 1.2.8 or later._

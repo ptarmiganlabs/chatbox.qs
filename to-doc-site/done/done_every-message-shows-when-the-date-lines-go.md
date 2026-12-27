@@ -1,3 +1,12 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#73, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Pages: Troubleshooting, in all four lines: a new entry, "Messages are missing at the end of the conversation", next to "Messages are
+missing".
+Left out on the pages: "An export of the whole conversation always had every message". A PNG from before 1.2.2 could lose messages for
+reasons of its own.
+-->
+
 # Every message shows when the date lines go
 
 _Requires Chatbox.qs 1.2.8 or later._

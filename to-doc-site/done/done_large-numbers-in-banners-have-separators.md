@@ -1,3 +1,14 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#76, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Pages, v1.2 only: The data model, "Maximum messages"; Reference, "Messages", where a 1.2.8 box keeps the older texts findable;
+Troubleshooting, "Messages are missing"; Using Chatbox.qs, "Message order"; Copying and exporting, "As text".
+In the same pull request, and not part of this draft: the site showed Semicolon (;), a choice of Kinds are separated by, with a smiley in
+place of its last two characters, in the usage and reference pages of all four lines.
+Out of date below: it has been tried in Qlik Sense. On 2026-12-27, in Enterprise on Windows May 2026, 1.2.8 showed "Showing the
+newest 5,000 of 12,000 messages. Filter to see the rest." and "Loading 2,000 of 5,000 rows…".
+-->
+
 # Numbers in banners have thousands separators
 
 _Requires Chatbox.qs 1.2.8 or later._
