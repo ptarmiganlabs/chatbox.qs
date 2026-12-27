@@ -1,3 +1,11 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#75, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Page, v1.2 only: Using Chatbox.qs, "Density and text size": one sentence, and a 1.2.8 box. The older lines say nothing untrue.
+Out of date below: the repair has been tried in Qlik Sense, on 2026-12-26 with a test build. A size of 20 pixels stayed through a
+selection without messages.
+-->
+
 # The text size picked in the bar stays when a selection leaves no messages
 
 _Requires Chatbox.qs 1.2.8 or later._

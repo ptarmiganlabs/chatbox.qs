@@ -1,3 +1,13 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#70, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Pages, v1.1 and v1.2: Troubleshooting, a new entry, "Whole conversations are one selection behind"; Whole conversations, "Turning it
+on", a box that leads there.
+Corrected on the pages: the sentence "It happened in conversations of up to 1,000 rows" below is not the whole truth, and the pages
+leave it out. With more rows, the object could hold a mix of both selections. That was found in the code, and tried with a stand-in for
+the engine, not in Qlik Sense.
+-->
+
 # Whole conversations shows the selection you made, not the one before
 
 _Requires Chatbox.qs 1.2.8 or later._

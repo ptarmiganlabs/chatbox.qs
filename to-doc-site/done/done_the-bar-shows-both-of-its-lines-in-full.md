@@ -1,3 +1,15 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#74, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Pages, v1.2 only: Using Chatbox.qs, "The bar above the conversation", with a 1.2.8 box and a new picture, and a new picture under
+"Message order"; Whole conversations, a new picture, and a sentence on where the count stands.
+The pictures are new files (bar-two-lines.png, newest-first-bar-text.png, whole-on-bar-text.png), taken with 1.2.8. The v1.1 pages
+keep the older ones.
+Out of date below: it has been tried in Qlik Sense. On 2026-12-27, in Enterprise on Windows May 2026, with 1.2.8: at about 700
+pixels both lines are whole, with the buttons below them; at about 1,050 they are whole beside the buttons; at about 930 the longer
+one ends in "…".
+-->
+
 # The bar shows its two lines one under the other
 
 _Requires Chatbox.qs 1.2.8 or later._

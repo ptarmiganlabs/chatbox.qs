@@ -1,3 +1,11 @@
+<!--
+Published in ptarmiganlabs/chatbox.qs-docs#72, into the site's preview branch. Goran approved the pages on the preview on
+2026-12-27, and they went to production the same day (ptarmiganlabs/chatbox.qs-docs#77).
+Pages: Troubleshooting, in all four lines: a new entry, "Messages are in an order that no setting explains". Using Chatbox.qs, v1.2
+only, "Days": a sentence on clearing the field, and a 1.2.8 box.
+Left out on the pages: a sort set through an API, and Message order, since nothing changes there.
+-->
+
 # Clearing the timestamp puts the messages back in Message ID order
 
 _Requires Chatbox.qs 1.2.8 or later._
