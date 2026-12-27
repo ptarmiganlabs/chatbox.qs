@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.9](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.8...chatbox-qs-v1.2.9) (2026-12-27)
+
+
+### Documentation
+
+* file the seven drafts of 1.2.8, whose pages are live ([6e02f1b](https://github.com/ptarmiganlabs/chatbox.qs/commit/6e02f1b849db6933207a1772d885e303f536df5b))
+
 ## [1.2.8](https://github.com/ptarmiganlabs/chatbox.qs/compare/chatbox-qs-v1.2.7...chatbox-qs-v1.2.8) (2026-12-27)
 
 
